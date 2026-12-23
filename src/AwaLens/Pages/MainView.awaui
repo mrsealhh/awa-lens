@@ -30,7 +30,7 @@
             <div class="side-scroll">
                 <div class="side-label">
                     <text>示例数据</text>
-                    <span class="side-count">3</span>
+                    <span class="side-count">@Samples.Count</span>
                 </div>
                 @foreach (var s in Samples)
                 {
@@ -154,6 +154,14 @@
                 <div class="@TabClass(LensTab.Pivot)" role="tab" tabindex="0" @onclick="() => Store.SetTab(LensTab.Pivot)">
                     <AppIcon Name="pivot" Class="tab-ico" />
                     <text>透视分析</text>
+                </div>
+                <div class="@TabClass(LensTab.Trend)" role="tab" tabindex="0" @onclick="() => Store.SetTab(LensTab.Trend)">
+                    <AppIcon Name="trend-up" Class="tab-ico" />
+                    <text>趋势对比</text>
+                    @if (Store.TrendResult.Value.HasData)
+                    {
+                        <span class="tab-count">@Store.TrendResult.Value.PointCount</span>
+                    }
                 </div>
                 <div class="tab-spacer"></div>
                 <div class="tab-meta">
@@ -368,7 +376,7 @@
                         </div>
                     </div>
                 }
-                else
+                else if (CurrentTab == LensTab.Pivot)
                 {
                     @* ───────────── 透视分析 ───────────── *@
                     @{
@@ -637,6 +645,319 @@
                         }
                     </div>
                 }
+                else
+                {
+                    @* ───────────── 趋势对比 ───────────── *@
+                    @{
+                        var tr = Store.TrendResult.Value;
+                        var tmode = Store.TrendMode.Value;
+                    }
+                    <div class="trend-view">
+                        <div class="pivot-config trend-config">
+                            <div class="cfg-group">
+                                <text class="cfg-label">对比模式</text>
+                                <div class="segmented">
+                                    <div class="@TrendModeClass(TrendKind.Metrics)" role="button" tabindex="0" @onclick="() => Store.SetTrendMode(TrendKind.Metrics)">多指标同轴</div>
+                                    <div class="@TrendModeClass(TrendKind.Periods)" role="button" tabindex="0" @onclick="() => Store.SetTrendMode(TrendKind.Periods)">时段叠加</div>
+                                </div>
+                            </div>
+
+                            <div class="cfg-group">
+                                <text class="cfg-label">时间列（X 轴）</text>
+                                <div class="picker-wrap">
+                                    <div class="@PickerButtonClass("trend-time")" role="button" tabindex="0" @onclick="ToggleTrendTimePicker">
+                                        <text>@(Store.TrendTimeColumn.Value.Length == 0 ? "无日期列" : Store.TrendTimeColumn.Value)</text>
+                                        <AppIcon Name="chevron-down" Class="ic-xs" />
+                                    </div>
+                                    @if (Picker == "trend-time")
+                                    {
+                                        <div class="picker-scrim" @onclick="ClosePickers"></div>
+                                        <div class="picker-panel picker-panel-sm">
+                                            @foreach (var o in TrendTimeOptions())
+                                            {
+                                                <div @key="o.Name" class="@PickerItemClass(o.Selected)" role="button" tabindex="0" @onclick="() => PickTrendTime(o.Name)">
+                                                    <span class="pi-main"><span class="pi-name">@o.Name</span></span>
+                                                    @if (o.Selected)
+                                                    {
+                                                        <AppIcon Name="check" Class="ic-xs pi-check" />
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="cfg-group">
+                                <text class="cfg-label">时间粒度</text>
+                                <div class="picker-wrap">
+                                    <div class="@PickerButtonClass("trend-grain")" role="button" tabindex="0" @onclick="ToggleTrendGrainPicker">
+                                        <text>@TrendGrainLabel(Store.TrendGrain.Value)</text>
+                                        <AppIcon Name="chevron-down" Class="ic-xs" />
+                                    </div>
+                                    @if (Picker == "trend-grain")
+                                    {
+                                        <div class="picker-scrim" @onclick="ClosePickers"></div>
+                                        <div class="picker-panel picker-panel-sm">
+                                            @foreach (var o in TrendGrainOptions())
+                                            {
+                                                <div @key="o.Value" class="@PickerItemClass(o.Selected)" role="button" tabindex="0" @onclick="() => PickTrendGrain(o.Value)">
+                                                    <span class="pi-main"><span class="pi-name">@o.Label</span></span>
+                                                    @if (o.Selected)
+                                                    {
+                                                        <AppIcon Name="check" Class="ic-xs pi-check" />
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="cfg-group">
+                                <text class="cfg-label">桶内聚合</text>
+                                <div class="picker-wrap">
+                                    <div class="@PickerButtonClass("trend-agg")" role="button" tabindex="0" @onclick="ToggleTrendAggPicker">
+                                        <text>@LensText.AggregateLabel(Store.TrendAggregate.Value)</text>
+                                        <AppIcon Name="chevron-down" Class="ic-xs" />
+                                    </div>
+                                    @if (Picker == "trend-agg")
+                                    {
+                                        <div class="picker-scrim" @onclick="ClosePickers"></div>
+                                        <div class="picker-panel picker-panel-sm">
+                                            @foreach (var o in TrendAggOptions())
+                                            {
+                                                <div @key="o.Value" class="@PickerItemClass(o.Selected)" role="button" tabindex="0" @onclick="() => PickTrendAggregate(o.Value)">
+                                                    <span class="pi-main"><span class="pi-name">@o.Label</span></span>
+                                                    @if (o.Selected)
+                                                    {
+                                                        <AppIcon Name="check" Class="ic-xs pi-check" />
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            @if (tmode == TrendKind.Periods)
+                            {
+                                <div class="cfg-group">
+                                    <text class="cfg-label">对齐方式</text>
+                                    <div class="segmented">
+                                        <div class="@TrendAlignClass(PeriodAlignMode.Relative)" role="button" tabindex="0" @onclick="() => Store.SetTrendAlign(PeriodAlignMode.Relative)">相对位置</div>
+                                        <div class="@TrendAlignClass(PeriodAlignMode.Clock)" role="button" tabindex="0" @onclick="() => Store.SetTrendAlign(PeriodAlignMode.Clock)">同钟点 / 同历日</div>
+                                    </div>
+                                </div>
+                            }
+                            <div class="cfg-spacer"></div>
+                            <div class="trend-tip">
+                                <AppIcon Name="info" Class="ic-xs" />
+                                <text>@(tmode == TrendKind.Metrics ? "X 轴选一列时间、其它数值列作 Y 轴；缩放会自动细化到小时 / 分钟细节" : "把同一事件 / 节日下的不同时段叠在一起比较；最多 4 段")</text>
+                            </div>
+                        </div>
+
+                        <div class="trend-metrics-row">
+                            <text class="cfg-label">@(tmode == TrendKind.Metrics ? "Y 轴指标（可多选）" : "对比度量（单选）")</text>
+                            <div class="metric-chips">
+                                @foreach (var m in TrendMetricOptions())
+                                {
+                                    <div @key="m.Name" class="@MetricChipClass(m.Selected)" role="button" tabindex="0" @onclick="() => OnMetricChip(m.Name)">
+                                        @if (m.Selected)
+                                        {
+                                            <AppIcon Name="check" Class="ic-xs" />
+                                        }
+                                        <text>@m.Name</text>
+                                    </div>
+                                }
+                            </div>
+                            <text class="metrics-hint">@(tmode == TrendKind.Metrics ? $"已选 {Store.TrendValueColumns.Value.Count} 项" : "1 个度量")</text>
+                        </div>
+
+                        <FilterBar Store="Store" />
+
+                        @if (tmode == TrendKind.Periods)
+                        {
+                            <div class="period-card">
+                                <div class="period-head">
+                                    <div class="period-title">
+                                        <AppIcon Name="layers" Class="ic-xs" />
+                                        <text>对比时段</text>
+                                        <span class="section-badge">@(Store.TrendPeriods.Value.Count + " / 4")</span>
+                                    </div>
+                                    <text class="period-hint">只写日期时，结束日期包含当天全天；带 HH:mm 可精确到分钟</text>
+                                </div>
+                                <div class="period-rows">
+                                    @foreach (var p in PeriodRows())
+                                    {
+                                        <div @key="p.Index" class="period-row">
+                                            <span class="period-tag" style="@p.TagStyle">@("时段 " + p.Label)</span>
+                                            <input class="text-input period-input" value="@p.StartText" placeholder="开始 2025-06-18 或 2025-06-18 10:00" @oninput="e => OnPeriodInput(p.Index, true, e.Value)" />
+                                            <AppIcon Name="arrow-right" Class="ic-xs period-arrow" />
+                                            <input class="text-input period-input" value="@p.EndText" placeholder="结束 2025-06-20 或 2025-06-20 23:59" @oninput="e => OnPeriodInput(p.Index, false, e.Value)" />
+                                            <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="移除此时段" aria-label="移除此时段" @onclick="() => Store.TrendRemovePeriod(p.Index)">
+                                                <AppIcon Name="x" Class="ic-xs" />
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="period-foot">
+                                    <div class="btn btn-outline btn-sm" role="button" tabindex="0" @onclick="Store.TrendAddPeriod">
+                                        <AppIcon Name="plus" Class="ic-xs" /><text>添加时段</text>
+                                    </div>
+                                    <text class="period-note">默认取数据时间范围内最近两半；可改成去年同活动 / 上月同期 / 大促前后等任意窗口。</text>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="card trend-chart-card">
+                            <div class="card-head trend-chart-head">
+                                <div class="card-head-copy">
+                                    <text class="card-title">@tr.Title</text>
+                                    <text class="card-sub">@tr.Subtitle</text>
+                                </div>
+                                <div class="trend-tools">
+                                    <div class="segmented">
+                                        @foreach (var no in TrendNormOptions)
+                                        {
+                                            <div @key="no.Value" class="@NormClass(no.Value)" role="button" tabindex="0" @onclick="() => Store.SetTrendNormalize(no.Value)">@no.Label</div>
+                                        }
+                                    </div>
+                                    <div class="trend-zoom-tools">
+                                        <div class="icon-btn icon-btn-sm" role="button" tabindex="0" title="放大" aria-label="放大" @onclick="Store.TrendZoomIn"><AppIcon Name="plus" Class="ic-sm" /></div>
+                                        <div class="icon-btn icon-btn-sm" role="button" tabindex="0" title="缩小" aria-label="缩小" @onclick="Store.TrendZoomOut"><AppIcon Name="minus" Class="ic-sm" /></div>
+                                        <div class="icon-btn icon-btn-sm" role="button" tabindex="0" title="向左平移" aria-label="向左平移" @onclick="Store.TrendPanLeft"><AppIcon Name="arrow-left" Class="ic-sm" /></div>
+                                        <div class="icon-btn icon-btn-sm" role="button" tabindex="0" title="向右平移" aria-label="向右平移" @onclick="Store.TrendPanRight"><AppIcon Name="arrow-right" Class="ic-sm" /></div>
+                                        <div class="btn btn-outline btn-sm" role="button" tabindex="0" title="回到全部时间范围" @onclick="Store.TrendResetZoom">
+                                            <AppIcon Name="refresh" Class="ic-xs" /><text>重置</text>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="trend-quick-row">
+                                <span class="trend-window-pill">
+                                    <AppIcon Name="clock" Class="ic-xs" />
+                                    <text>@tr.WindowLabel</text>
+                                </span>
+                                @if (tmode == TrendKind.Metrics)
+                                {
+                                    <div class="quick-ranges">
+                                        @foreach (var q in QuickRanges)
+                                        {
+                                            <div @key="q.Days" class="@QuickRangeClass(q.Days)" role="button" tabindex="0" @onclick="() => Store.TrendQuickRange(q.Days)">@q.Label</div>
+                                        }
+                                    </div>
+                                }
+                                @if (tr.Similarities.Count > 0 && !string.IsNullOrEmpty(tr.OverallText))
+                                {
+                                    <span class="trend-overall-chip">
+                                        <AppIcon Name="target" Class="ic-xs" />
+                                        <text>@tr.OverallText</text>
+                                    </span>
+                                }
+                                @if (tr.Notice is not null)
+                                {
+                                    <span class="trend-notice">
+                                        <AppIcon Name="alert" Class="ic-xs" />
+                                        <text>@tr.Notice</text>
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="@TrendChartBodyClass()" @ondblclick="Store.TrendResetZoom" @onwheel="OnTrendWheel">
+                                @if (!tr.HasData)
+                                {
+                                    <div class="trend-empty">
+                                        <div class="empty-mark"><AppIcon Name="trend-up" Class="ic-xl" /></div>
+                                        <div class="empty-title">@tr.EmptyTitle</div>
+                                        <div class="empty-desc">@tr.EmptyDesc</div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <LineChart Series="@BuildTrendSeries(tr)" XLabels="@tr.AxisLabels" Width="1040" Height="356" Smooth="false" ShowGridLines="true" ShowCrosshair="true" UsePortalTooltip="true" ShowLegend="false" MaxRenderPoints="1600" />
+                                }
+                            </div>
+
+                            @if (tr.HasData)
+                            {
+                                <div class="trend-pan-track" title="当前视窗在完整区间中的位置" aria-label="当前视窗位置">
+                                    <div class="trend-pan-thumb" style="@TrendPanThumbStyle(tr)"></div>
+                                </div>
+                                <div class="trend-legend">
+                                    @foreach (var line in tr.Lines)
+                                    {
+                                        <span @key="line.ColorIndex" class="trend-legend-item">
+                                            <span class="legend-dot" style="@("background:" + TrendColorHex(line.ColorIndex) + ";")"></span>
+                                            <text class="legend-name">@line.Name</text>
+                                            <text class="legend-stat">@line.StatText</text>
+                                        </span>
+                                    }
+                                </div>
+                                <div class="chart-foot trend-foot">
+                                    <span class="legend-hint">
+                                        <AppIcon Name="info" Class="ic-xs" />
+                                        <text>@tr.FootHint</text>
+                                    </span>
+                                    <span class="trend-zoom-caption"><text>滚轮缩放 · 工具条 ← → 平移 · 双击重置</text></span>
+                                </div>
+                            }
+                        </div>
+
+                        @if (tr.HasData)
+                        {
+                            <div class="similarity-section">
+                                <div class="section-row">
+                                    <div class="section-title">
+                                        <AppIcon Name="target" Class="sec-ico" />
+                                        <text>曲线重合度（当前视窗）</text>
+                                        <span class="section-badge">@tr.SimilarityTotal</span>
+                                    </div>
+                                    <text class="section-note">重合度 = 去量纲后的形态贴合度（0–100%）· r = Pearson 相关系数（±1 完全线性相关）</text>
+                                </div>
+                                @if (tr.Similarities.Count == 0)
+                                {
+                                    <div class="sim-empty">
+                                        <AppIcon Name="info" Class="ic-xs" />
+                                        <text>@(tmode == TrendKind.Metrics ? "再选择一个数值指标（至少两条线），这里会给出曲线重合度、相关系数与形态判断。" : "至少保留两个有数据的时段，这里会给出两段曲线的重合度、相关系数与形态判断。")</text>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="sim-overall">
+                                        <span class="sim-overall-dot"></span>
+                                        <text>@tr.OverallText</text>
+                                    </div>
+                                    <div class="sim-grid">
+                                        @foreach (var s in tr.Similarities)
+                                        {
+                                            <div @key="s.RowKey" class="sim-card">
+                                                <div class="sim-top">
+                                                    <span class="sim-names">
+                                                        <text class="sim-name">@s.LabelA</text>
+                                                        <text class="sim-vs">×</text>
+                                                        <text class="sim-name">@s.LabelB</text>
+                                                    </span>
+                                                    <span class="sim-verdict" style="@("color:" + s.BarColor + ";border-color:" + s.BarColor + ";")">@s.Verdict</span>
+                                                </div>
+                                                <div class="sim-score-row">
+                                                    <text class="sim-score">@s.OverlapText</text>
+                                                    <text class="sim-score-label">重合度</text>
+                                                    <text class="sim-corr">r = @s.CorrelationText</text>
+                                                </div>
+                                                <div class="sim-bar">
+                                                    <span class="sim-bar-fill" style="@("width:" + s.BarWidth.ToString("0", Invariant) + "%;background:" + s.BarColor + ";")"></span>
+                                                </div>
+                                                <div class="sim-foot">@s.Detail · @s.SampleCount 个对齐点</div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -673,7 +994,7 @@
             <div class="import-tips">
                 <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>自动识别分隔符</text></span>
                 <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>引号转义与嵌入换行</text></span>
-                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>上限 6 MB / 10 万行</text></span>
+                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>上限 @(LensCsv.MaxChars / 1024 / 1024) MB / @(LensCsv.MaxRows / 10000) 万行</text></span>
             </div>
 
             @if (Store.ImportError.Value is not null)
@@ -1380,7 +1701,7 @@
                 }
                 if (total > LensCsv.MaxChars)
                 {
-                    Store.ImportError.Value = "文件超过 6 MB 上限，请先在表格软件中拆分后再导入。";
+                    Store.ImportError.Value = $"文件超过 {LensCsv.MaxChars / 1024 / 1024} MB 上限，请先在表格软件中拆分后再导入。";
                     return;
                 }
                 string text = new string(buffer, 0, total);
@@ -1560,4 +1881,195 @@
     }
 
     static string EscapeTsv(string s) => (s ?? string.Empty).Replace("\t", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+
+    // ------------------------------------------------------------------ trend compare tab
+
+    sealed record TrendGrainPick(TimeGrain Value, string Label, bool Selected);
+    sealed record NormPick(SeriesNormalize Value, string Label);
+    sealed record QuickRangePick(int Days, string Label);
+    sealed record MetricChip(string Name, bool Selected);
+    sealed record TrendPeriodRow(int Index, string Label, string StartText, string EndText, string TagStyle);
+
+    static readonly IReadOnlyList<NormPick> TrendNormOptions =
+    [
+        new(SeriesNormalize.Raw, "原始值"),
+        new(SeriesNormalize.MinMax, "归一化 0–100"),
+        new(SeriesNormalize.ZScore, "Z-Score"),
+    ];
+
+    static readonly IReadOnlyList<QuickRangePick> QuickRanges =
+    [
+        new(0, "全部"),
+        new(90, "近 90 天"),
+        new(30, "近 30 天"),
+        new(7, "近 7 天"),
+        new(1, "近 1 天"),
+    ];
+
+    static readonly string[] TrendColorHexes =
+    [
+        "#D97706", "#0F766E", "#3F7D4E", "#B94A3D", "#7C5CA8", "#3468A0", "#A67C40", "#64748B",
+        "#B46C82", "#548EA0", "#928048", "#787878",
+    ];
+
+    string TrendModeClass(TrendKind mode) => Store.TrendMode.Value == mode ? "seg-item active" : "seg-item";
+    string TrendAlignClass(PeriodAlignMode align) => Store.TrendAlign.Value == align ? "seg-item active" : "seg-item";
+    string NormClass(SeriesNormalize norm) => Store.TrendNormalize.Value == norm ? "seg-item active" : "seg-item";
+
+    string QuickRangeClass(int days)
+    {
+        var tr = Store.TrendResult.Value;
+        if (days == 0) return !tr.IsZoomed && Store.TrendQuickDays.Value == 0 ? "quick-range active" : "quick-range";
+        return Store.TrendQuickDays.Value == days ? "quick-range active" : "quick-range";
+    }
+
+    string TrendChartBodyClass() => Store.TrendResult.Value.HasData ? "trend-chart-body" : "trend-chart-body empty";
+    void ToggleTrendTimePicker() => TogglePicker("trend-time");
+    void ToggleTrendGrainPicker() => TogglePicker("trend-grain");
+    void ToggleTrendAggPicker() => TogglePicker("trend-agg");
+
+    List<PickerOption> TrendTimeOptions()
+    {
+        var list = new List<PickerOption>();
+        foreach (var c in Store.TrendDateColumns())
+            list.Add(new PickerOption(c, "日期", c == Store.TrendTimeColumn.Value));
+        return list;
+    }
+
+    static string TrendGrainLabel(TimeGrain g) => g switch
+    {
+        TimeGrain.Minute => "分钟",
+        TimeGrain.Hour => "小时",
+        TimeGrain.Day => "天",
+        TimeGrain.Week => "周",
+        TimeGrain.Month => "月",
+        _ => "自动（推荐）",
+    };
+
+    List<TrendGrainPick> TrendGrainOptions()
+    {
+        TimeGrain cur = Store.TrendGrain.Value;
+        var list = new List<TrendGrainPick>();
+        foreach (var g in new[] { TimeGrain.Auto, TimeGrain.Minute, TimeGrain.Hour, TimeGrain.Day, TimeGrain.Week, TimeGrain.Month })
+            list.Add(new TrendGrainPick(g, g == TimeGrain.Auto ? "自动（随缩放细化）" : "按" + TrendGrainLabel(g), g == cur));
+        return list;
+    }
+
+    List<AggOption> TrendAggOptions()
+    {
+        var list = new List<AggOption>();
+        var cur = Store.TrendAggregate.Value;
+        foreach (var agg in new[] { MeasureAggregate.Sum, MeasureAggregate.Average, MeasureAggregate.Count, MeasureAggregate.Min, MeasureAggregate.Max })
+            list.Add(new AggOption(agg, LensText.AggregateLabel(agg), agg == cur));
+        return list;
+    }
+
+    void PickTrendTime(string name)
+    {
+        Picker = string.Empty;
+        Store.SetTrendTimeColumn(name);
+    }
+
+    void PickTrendGrain(TimeGrain grain)
+    {
+        Picker = string.Empty;
+        Store.SetTrendGrain(grain);
+    }
+
+    void PickTrendAggregate(MeasureAggregate agg)
+    {
+        Picker = string.Empty;
+        Store.SetTrendAggregate(agg);
+    }
+
+    List<MetricChip> TrendMetricOptions()
+    {
+        var list = new List<MetricChip>();
+        bool periods = Store.TrendMode.Value == TrendKind.Periods;
+        var selected = Store.TrendValueColumns.Value;
+        foreach (var name in Store.TrendNumericColumns())
+        {
+            bool on = periods ? Store.PeriodMeasure.Value == name : selected.Contains(name);
+            list.Add(new MetricChip(name, on));
+        }
+        return list;
+    }
+
+    string MetricChipClass(bool selected) => selected ? "metric-chip active" : "metric-chip";
+
+    void OnMetricChip(string name)
+    {
+        Picker = string.Empty;
+        if (Store.TrendMode.Value == TrendKind.Periods) Store.SetTrendPeriodMeasure(name);
+        else Store.ToggleTrendValueColumn(name);
+    }
+
+    static readonly (string Bg, string Fg)[] PeriodTones =
+    [
+        ("#F6E7D2", "#7C3A06"),
+        ("#DCEFEB", "#0F766E"),
+        ("#E2EFE3", "#3F7D4E"),
+        ("#F6E2DD", "#B94A3D"),
+    ];
+
+    List<TrendPeriodRow> PeriodRows()
+    {
+        var list = new List<TrendPeriodRow>();
+        var periods = Store.TrendPeriods.Value;
+        for (int i = 0; i < periods.Count; i++)
+        {
+            var p = periods[i];
+            var tone = PeriodTones[i % PeriodTones.Length];
+            list.Add(new TrendPeriodRow(i, p.Label, p.StartText, p.EndText, $"background:{tone.Bg};color:{tone.Fg};"));
+        }
+        return list;
+    }
+
+    void OnPeriodInput(int index, bool isStart, string? value) => Store.TrendSetPeriodBound(index, isStart, value ?? string.Empty);
+
+    static string TrendColorHex(int index)
+    {
+        int n = TrendColorHexes.Length;
+        return TrendColorHexes[((index % n) + n) % n];
+    }
+
+    IReadOnlyList<ChartSeries> BuildTrendSeries(TrendSnapshot tr)
+    {
+        var list = new List<ChartSeries>(tr.Lines.Count);
+        bool single = tr.Lines.Count == 1;
+        foreach (var line in tr.Lines)
+        {
+            var series = new ChartSeries(line.Name, line.Values, SeriesColor(line.ColorIndex))
+            {
+                StrokeWidth = 2.3f,
+                ShowMarkers = tr.PointCount <= 36,
+                MarkerRadius = 3f,
+                ShowArea = single,
+                AreaOpacity = 0.14f,
+            };
+            list.Add(series);
+        }
+        return list;
+    }
+
+
+    string TrendPanThumbStyle(TrendSnapshot tr)
+    {
+        double s = Math.Clamp(tr.ViewStart, 0d, 1d);
+        double e = Math.Clamp(tr.ViewEnd, 0d, 1d);
+        double w = Math.Max(2d, (e - s) * 100d);
+        double left = Math.Min(s * 100d, 100d - w);
+        return $"left:{left.ToString("0.##", Invariant)}%;width:{w.ToString("0.##", Invariant)}%;";
+    }
+
+    void OnTrendWheel(WheelEvent e)
+    {
+        var tr = Store.TrendResult.Value;
+        if (!tr.HasData) return;
+        if (Math.Abs(e.DeltaY) < 0.01f) return;
+        // 避免滚轮缩放的同时把页面一起滚走
+        e.PreventDefault();
+        Store.TrendZoomBy(e.DeltaY < 0 ? 0.82 : 1.22);
+    }
+
 }

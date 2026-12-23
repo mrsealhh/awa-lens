@@ -56,7 +56,7 @@ internal static class CsvParser
             rows.Add(row);
             if (rows.Count > maxRows)
             {
-                throw new CsvImportException($"数据行数超过 10万行 上限（最多 {maxRows.ToString("N0", CultureInfo.InvariantCulture)} 行，即 100000 行），请先筛选或拆分后再导入。");
+                throw new CsvImportException($"数据行数超过 20万行 上限（最多 {maxRows.ToString("N0", CultureInfo.InvariantCulture)} 行，即 200000 行），请先筛选或拆分后再导入。");
             }
         }
 

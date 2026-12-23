@@ -3,7 +3,7 @@
 """Deterministic generator for AwaLens embedded sample datasets.
 
 Usage:  python tools/gen_samples.py
-Output: src/AwaLens.Core/SampleData/{orders,saas,weather}.csv  (UTF-8, no BOM, LF)
+Output: src/AwaLens.Core/SampleData/{orders,saas,weather,live}.csv  (UTF-8, no BOM, LF)
 
 The generator uses fixed seeds and a fixed call order so the committed CSV files
 are byte-for-byte reproducible.
@@ -313,7 +313,66 @@ def gen_weather() -> None:
     write_csv("weather.csv", header, rows)
 
 
+# ---------------------------------------------------------------------------
+# 4) live : 门店流水 · 分钟级明细 (4320 rows)
+# ---------------------------------------------------------------------------
+def gen_live() -> None:
+    rng = random.Random(20250618)
+    header = ["时间", "销售额", "客流量", "客单价", "促销标识"]
+
+    # 分钟客流基础曲线锚点（小时, 客流基数）：凌晨低、早高峰爬坡、午间中等、晚间高峰。
+    anchors = [
+        (0.0, 2.0), (4.5, 1.2), (5.5, 2.5), (6.5, 7.0), (8.0, 15.0), (9.0, 21.0),
+        (11.0, 24.0), (13.0, 20.5), (15.0, 19.0), (17.0, 24.0), (18.0, 34.0),
+        (19.0, 42.0), (20.0, 46.0), (21.0, 40.0), (22.0, 25.0), (23.0, 11.0), (24.0, 2.0),
+    ]
+
+    def base_traffic(minute_of_day: int) -> float:
+        h = minute_of_day / 60.0
+        for i in range(len(anchors) - 1):
+            h0, v0 = anchors[i]
+            h1, v1 = anchors[i + 1]
+            if h0 <= h <= h1:
+                t = (h - h0) / (h1 - h0)
+                return v0 + (v1 - v0) * t
+        return anchors[-1][1]
+
+    rows = []
+    for day in (18, 19, 20):
+        for minute in range(1440):
+            hour = minute // 60
+            base = base_traffic(minute)
+            noise = rng.uniform(0.90, 1.10)
+            boost = 1.0
+            promo_tag = ""
+            price_promo = False
+            if day == 18 and (10 <= hour < 12 or 20 <= hour < 22):
+                boost = rng.uniform(2.0, 2.4)
+                promo_tag = "618大促"
+                price_promo = True
+            elif day == 20 and 14 <= hour < 18:
+                boost = 1.25
+                price_promo = True
+            if day == 20:
+                promo_tag = "周末"
+
+            customers = int(round(base * noise * boost))
+            if hour <= 4:
+                customers = max(0, min(4, customers))
+
+            price = 48.0 + rng.gauss(0.0, 2.6)
+            if price_promo:
+                price *= 1.08
+            price = round(max(38.0, min(62.0, price)), 2)
+            sales = round(customers * price, 2)
+            stamp = f"2025-06-{day:02d} {hour:02d}:{minute % 60:02d}"
+            rows.append([stamp, f"{sales:.2f}", str(customers), f"{price:.2f}", promo_tag])
+
+    write_csv("live.csv", header, rows)
+
+
 if __name__ == "__main__":
     gen_orders()
     gen_saas()
     gen_weather()
+    gen_live()

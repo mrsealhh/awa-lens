@@ -30,6 +30,8 @@ from fontTools.varLib.instancer import instantiateVariableFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SOURCE = r"C:\Windows\Fonts\NotoSansSC-VF.ttf"
 DEFAULT_OUTPUT = os.path.join(ROOT, "src", "AwaLens.Browser", "wwwroot", "fonts", "NotoSansSC-Medium.ttf")
+# 桌面端内嵌字体：额外并入 GB2312 全部 6763 个汉字，保证用户导入的中文 CSV 数据也使用同一字体渲染。
+DESKTOP_OUTPUT = os.path.join(ROOT, "src", "AwaLens.Desktop", "Assets", "NotoSansSC-Medium.ttf")
 SCAN_ROOTS = ("src/AwaLens", "src/AwaLens.Core")
 SKIP_DIRS = {"bin", "obj", ".git", "node_modules"}
 
@@ -73,6 +75,20 @@ def collect_chars() -> set[str]:
     return {c for c in chars if c >= " " and c not in "\ufeff" and not (0x7F <= ord(c) < 0xA0)}
 
 
+def gb2312_chars() -> set[str]:
+    """All 6763 hanzi in GB2312 (level 1 + level 2), decoded from the standard code ranges."""
+    out: set[str] = set()
+    for hi in range(0xB0, 0xF8):
+        for lo in range(0xA1, 0xFF):
+            if hi == 0xD7 and lo > 0xF9:
+                continue
+            try:
+                out.add(bytes([hi, lo]).decode("gb2312"))
+            except UnicodeDecodeError:
+                pass
+    return out
+
+
 def build_subset(source: str, weight: float, text: str) -> TTFont:
     font = TTFont(source, lazy=False)
     # Subset first, then pin the weight axis: shrinking the glyph set before
@@ -93,26 +109,14 @@ def build_subset(source: str, weight: float, text: str) -> TTFont:
     return font
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Rebuild the AwaLens browser font subset.")
-    parser.add_argument("--source", default=DEFAULT_SOURCE, help="Variable Noto Sans SC font (default: %(default)s)")
-    parser.add_argument("--weight", type=float, default=500, help="wght axis value to pin (default: 500)")
-    parser.add_argument("--output", default=DEFAULT_OUTPUT, help="Output TTF path")
-    args = parser.parse_args()
-
-    if not os.path.exists(args.source):
-        print(f"source font not found: {args.source}", file=sys.stderr)
-        return 1
-
-    started = time.perf_counter()
-    chars = collect_chars()
+def write_subset(source: str, weight: float, chars: set[str], out: str) -> None:
     text = "".join(sorted(chars))
     cjk = sum(1 for c in chars if ord(c) >= 0x2E80)
-
-    font = build_subset(args.source, args.weight, text)
+    started = time.perf_counter()
+    font = build_subset(source, weight, text)
     glyphs = len(font.getGlyphOrder())
 
-    out = os.path.abspath(args.output)
+    out = os.path.abspath(out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(suffix=".ttf", dir=os.path.dirname(out))
     os.close(fd)
@@ -142,6 +146,26 @@ def main() -> int:
         f"{state}: {shown} | {len(chars)} chars ({cjk} CJK) | "
         f"{glyphs} glyphs | {len(tmp_bytes) / 1024:.1f} KB | {elapsed:.1f}s"
     )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Rebuild the AwaLens browser / desktop font subsets.")
+    parser.add_argument("--source", default=DEFAULT_SOURCE, help="Variable Noto Sans SC font (default: %(default)s)")
+    parser.add_argument("--weight", type=float, default=500, help="wght axis value to pin (default: 500)")
+    parser.add_argument("--output", default=DEFAULT_OUTPUT, help="Browser subset output TTF path")
+    parser.add_argument("--desktop-output", default=DESKTOP_OUTPUT, help="Desktop embedded subset output TTF path")
+    parser.add_argument("--target", choices=("both", "browser", "desktop"), default="both", help="Which subset(s) to rebuild")
+    args = parser.parse_args()
+
+    if not os.path.exists(args.source):
+        print(f"source font not found: {args.source}", file=sys.stderr)
+        return 1
+
+    chars = collect_chars()
+    if args.target in ("both", "browser"):
+        write_subset(args.source, args.weight, chars, args.output)
+    if args.target in ("both", "desktop"):
+        write_subset(args.source, args.weight, chars | gb2312_chars(), args.desktop_output)
     return 0
 
 

@@ -160,21 +160,21 @@ public class CsvParserTests
     }
 
     [Fact]
-    public void Parse_TextOverMaxChars_ThrowsMentioning6MB()
+    public void Parse_TextOverMaxChars_ThrowsMentioning16MB()
     {
         string huge = "a,b\n" + new string('x', LensCsv.MaxChars);
         var ex = Assert.Throws<CsvImportException>(() => LensCsv.Parse(huge));
-        Assert.Contains("6MB", ex.Message);
+        Assert.Contains("16MB", ex.Message);
     }
 
     [Fact]
-    public void Parse_RowsOverMaxRows_ThrowsMentioning10WanRows()
+    public void Parse_RowsOverMaxRows_ThrowsMentioning20WanRows()
     {
         var sb = new StringBuilder("a,b\n");
         for (int i = 0; i <= LensCsv.MaxRows; i++) sb.Append("1,2\n");
         var ex = Assert.Throws<CsvImportException>(() => LensCsv.Parse(sb.ToString()));
-        Assert.Contains("10万行", ex.Message);
-        Assert.Contains("100000", ex.Message);
+        Assert.Contains("20万行", ex.Message);
+        Assert.Contains("200000", ex.Message);
     }
 
     [Fact]

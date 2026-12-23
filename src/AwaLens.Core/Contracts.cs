@@ -211,14 +211,15 @@ public sealed class PivotResult
     public int FilteredRowCount { get; init; }
 }
 
-/// <summary>示例数据目录：orders / saas / weather。</summary>
+/// <summary>示例数据目录：orders / saas / weather / live。</summary>
 public static class LensCatalog
 {
     public const string OrdersId = "orders";
     public const string SaasId = "saas";
     public const string WeatherId = "weather";
+    public const string LiveId = "live";
 
-    /// <summary>内置示例数据集目录（3 个）。</summary>
+    /// <summary>内置示例数据集目录（4 个）。</summary>
     public static IReadOnlyList<DatasetInfo> Samples => SampleCatalog.Samples;
 
     public static DatasetInfo SampleInfo(string id) => SampleCatalog.SampleInfo(id);
@@ -231,8 +232,8 @@ public static class LensCatalog
 public static class LensCsv
 {
     /// <summary>允许的最大文本长度（字符），超出抛 <see cref="CsvImportException"/>。</summary>
-    public const int MaxChars = 6 * 1024 * 1024;
-    public const int MaxRows = 100_000;
+    public const int MaxChars = 16 * 1024 * 1024;
+    public const int MaxRows = 200_000;
 
     /// <summary>
     /// 解析 CSV/TSV 文本并完成类型推断、列画像、质量评分与洞察。

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -54,6 +55,9 @@ internal static class SampleCatalog
         new(LensCatalog.WeatherId, "weather.csv", "城市气温 · 2025 上半年",
             "北京、上海、广州、成都、哈尔滨 2025 年上半年的逐日气温、降水与空气质量。",
             "气象", "#3F7D4E"),
+        new(LensCatalog.LiveId, "live.csv", "门店流水 · 分钟级明细",
+            "某门店 618 大促三天的分钟级销售、客流与客单价流水（含大促 / 周末时段）。",
+            "零售", "#B94A3D"),
     ];
 
     private static readonly Lazy<Dictionary<string, Entry>> Cache =
@@ -147,6 +151,7 @@ internal static class SampleCatalog
         {
             LensCatalog.OrdersId => $"2025 上半年 · {rows} 笔订单",
             LensCatalog.SaasId => $"2025 上半年 · {rows} 条月度记录",
+            LensCatalog.LiveId => $"2025-06-18 ~ 06-20 · {rows.ToString("N0", CultureInfo.InvariantCulture)} 条",
             _ => $"{CountDistinct(table, "城市")} 城 · {rows} 条每日观测",
         };
         return new DatasetInfo(meta.Id, meta.Name, subtitle, meta.Description, meta.Badge, rows, cols, meta.AccentHex);

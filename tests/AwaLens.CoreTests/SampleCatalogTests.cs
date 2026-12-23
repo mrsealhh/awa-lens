@@ -11,11 +11,11 @@ namespace AwaLens.CoreTests;
 public class SampleCatalogTests
 {
     [Fact]
-    public void Samples_ContainsThreeDatasetsWithMetadata()
+    public void Samples_ContainsFourDatasetsWithMetadata()
     {
         IReadOnlyList<DatasetInfo> samples = LensCatalog.Samples;
-        Assert.Equal(3, samples.Count);
-        Assert.Equal(["orders", "saas", "weather"], samples.Select(s => s.Id).ToArray());
+        Assert.Equal(4, samples.Count);
+        Assert.Equal(["orders", "saas", "weather", "live"], samples.Select(s => s.Id).ToArray());
 
         DatasetInfo orders = samples[0];
         Assert.Contains("电商订单", orders.Name);
@@ -43,10 +43,41 @@ public class SampleCatalogTests
         Assert.Contains("5 城", weather.Subtitle);
         Assert.Contains("905", weather.Subtitle);
 
+        DatasetInfo live = samples[3];
+        Assert.Equal("门店流水 · 分钟级明细", live.Name);
+        Assert.Equal("2025-06-18 ~ 06-20 · 4,320 条", live.Subtitle);
+        Assert.Equal("某门店 618 大促三天的分钟级销售、客流与客单价流水（含大促 / 周末时段）。", live.Description);
+        Assert.Equal("零售", live.Badge);
+        Assert.Equal(4320, live.Rows);
+        Assert.Equal(5, live.Columns);
+        Assert.Equal("#B94A3D", live.AccentHex);
+        Assert.Equal("live", LensCatalog.LiveId);
+
         Assert.Equal(orders, LensCatalog.SampleInfo("orders"));
         Assert.Equal(saas, LensCatalog.SampleInfo("saas"));
         Assert.Equal(weather, LensCatalog.SampleInfo("weather"));
+        Assert.Equal(live, LensCatalog.SampleInfo("live"));
         Assert.Same(LensCatalog.Samples, LensCatalog.Samples);
+    }
+
+    [Fact]
+    public void LoadSample_Live_ColumnsKindsAndInsights()
+    {
+        LensDataset ds = LensCatalog.LoadSample("live");
+        Assert.Equal("live", ds.Id);
+        Assert.Equal(["时间", "销售额", "客流量", "客单价", "促销标识"], ds.Columns);
+        Assert.Equal(
+            [ColumnKind.Date, ColumnKind.Decimal, ColumnKind.Integer, ColumnKind.Decimal, ColumnKind.Text],
+            ds.Kinds);
+        Assert.Equal(4320, ds.RowCount);
+        Assert.Equal(5, ds.ColumnCount);
+        Assert.Equal(0, ds.ParseWarnings);
+        Assert.InRange(ds.Insights.Count, 1, 5);
+        var tags = new HashSet<string>();
+        for (int r = 0; r < ds.RowCount; r++) tags.Add(ds.GetRaw(r, 4));
+        Assert.Equal(3, tags.Count);
+        Assert.Contains("618大促", tags);
+        Assert.Contains("周末", tags);
     }
 
     [Fact]
@@ -437,7 +468,7 @@ public class SampleCatalogTests
         var sw2 = Stopwatch.StartNew();
         foreach (DatasetInfo info in LensCatalog.Samples) LensCatalog.LoadSample(info.Id);
         sw2.Stop();
-        Assert.True(sw2.ElapsedMilliseconds < 4000, $"三个示例加载耗时 {sw2.ElapsedMilliseconds}ms");
+        Assert.True(sw2.ElapsedMilliseconds < 6000, $"四个示例加载耗时 {sw2.ElapsedMilliseconds}ms");
     }
 
     private static double Pearson(List<double> xs, List<double> ys)

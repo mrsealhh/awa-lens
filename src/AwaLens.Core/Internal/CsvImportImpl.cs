@@ -12,13 +12,13 @@ internal static class CsvImportImpl
         if (string.IsNullOrWhiteSpace(csvText)) throw new CsvImportException("CSV 内容为空，请粘贴或导入包含表头的数据。");
         if (csvText.Length > LensCsv.MaxChars)
         {
-            throw new CsvImportException($"文本超过 6MB 上限（最多 {LensCsv.MaxChars.ToString("N0", CultureInfo.InvariantCulture)} 个字符，当前 {csvText.Length.ToString("N0", CultureInfo.InvariantCulture)} 个字符），请拆分后再导入。");
+            throw new CsvImportException($"文本超过 16MB 上限（最多 {LensCsv.MaxChars.ToString("N0", CultureInfo.InvariantCulture)} 个字符，当前 {csvText.Length.ToString("N0", CultureInfo.InvariantCulture)} 个字符），请拆分后再导入。");
         }
 
         ParsedTable table = CsvParser.ParseTable(csvText, LensCsv.MaxRows);
         if (table.Rows.Count > LensCsv.MaxRows)
         {
-            throw new CsvImportException($"数据行数超过 10万行 上限（最多 100000 行），请先筛选或拆分后再导入。");
+            throw new CsvImportException($"数据行数超过 20万行 上限（最多 200000 行），请先筛选或拆分后再导入。");
         }
 
         string displayName = string.IsNullOrWhiteSpace(name) ? "我的数据" : name;

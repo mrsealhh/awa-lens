@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,6 +14,7 @@ public enum LensTab
     Overview,
     Table,
     Pivot,
+    Trend,
 }
 
 public enum ChartKind
@@ -51,7 +52,7 @@ public sealed record TablePage(
 /// 图表类型、已保存视图与轻提示。所有连续/派生数值都通过 <see cref="State{T}"/> 发布，
 /// <see cref="MainView"/> 只负责声明式渲染。
 /// </summary>
-public sealed class LensStore : IDisposable
+public sealed partial class LensStore : IDisposable
 {
     const string PrefDark = "awalens.dark.v1";
     const string PrefSample = "awalens.sample.v1";
@@ -88,6 +89,7 @@ public sealed class LensStore : IDisposable
         Data = new(LensCatalog.LoadSample(LensCatalog.OrdersId));
         PivotConfig = new(DefaultPivotFor(Data.Value));
         RefreshPivotCore(Data.Value);
+        InitTrendFor(Data.Value);
     }
 
     // ------------------------------------------------------------------ lifecycle / preferences
@@ -135,6 +137,11 @@ public sealed class LensStore : IDisposable
         string? sample = null;
         string? tab = null;
         string? chart = null;
+        string? trendMode = null;
+        string? trendGrain = null;
+        string? trendNormalize = null;
+        string? trendAlign = null;
+        int? trendDays = null;
         bool? dark = null;
         int? topN = null;
 
@@ -152,6 +159,21 @@ public sealed class LensStore : IDisposable
                     break;
                 case "--chart":
                     if (next.Length > 0) { chart = next; i++; }
+                    break;
+                case "--trend-mode":
+                    if (next.Length > 0) { trendMode = next; i++; }
+                    break;
+                case "--trend-grain":
+                    if (next.Length > 0) { trendGrain = next; i++; }
+                    break;
+                case "--trend-normalize":
+                    if (next.Length > 0) { trendNormalize = next; i++; }
+                    break;
+                case "--trend-align":
+                    if (next.Length > 0) { trendAlign = next; i++; }
+                    break;
+                case "--trend-days":
+                    if (int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int td)) { trendDays = td; i++; }
                     break;
                 case "--dark":
                     dark = true;
@@ -182,6 +204,39 @@ public sealed class LensStore : IDisposable
                     case "pie": Chart.Value = ChartKind.Pie; break;
                 }
             }
+            if (trendMode is not null)
+            {
+                SetTrendMode(trendMode.Equals("periods", StringComparison.OrdinalIgnoreCase) ? TrendKind.Periods : TrendKind.Metrics);
+            }
+            if (trendGrain is not null)
+            {
+                switch (trendGrain.ToLowerInvariant())
+                {
+                    case "auto": SetTrendGrain(TimeGrain.Auto); break;
+                    case "minute": SetTrendGrain(TimeGrain.Minute); break;
+                    case "hour": SetTrendGrain(TimeGrain.Hour); break;
+                    case "day": SetTrendGrain(TimeGrain.Day); break;
+                    case "week": SetTrendGrain(TimeGrain.Week); break;
+                    case "month": SetTrendGrain(TimeGrain.Month); break;
+                }
+            }
+            if (trendNormalize is not null)
+            {
+                switch (trendNormalize.ToLowerInvariant())
+                {
+                    case "raw": SetTrendNormalize(SeriesNormalize.Raw); break;
+                    case "minmax": SetTrendNormalize(SeriesNormalize.MinMax); break;
+                    case "zscore": SetTrendNormalize(SeriesNormalize.ZScore); break;
+                }
+            }
+            if (trendAlign is not null)
+            {
+                SetTrendAlign(trendAlign.Equals("clock", StringComparison.OrdinalIgnoreCase) ? PeriodAlignMode.Clock : PeriodAlignMode.Relative);
+            }
+            if (trendDays is not null && TrendMode.Value == TrendKind.Metrics)
+            {
+                TrendQuickRange(trendDays.Value);
+            }
             if (tab is not null)
             {
                 switch (tab.ToLowerInvariant())
@@ -189,6 +244,7 @@ public sealed class LensStore : IDisposable
                     case "overview": Tab.Value = LensTab.Overview; break;
                     case "table": Tab.Value = LensTab.Table; break;
                     case "pivot": Tab.Value = LensTab.Pivot; break;
+                    case "trend": Tab.Value = LensTab.Trend; break;
                 }
             }
         }
@@ -291,6 +347,7 @@ public sealed class LensStore : IDisposable
             Tab.Value = LensTab.Overview;
             ImportError.Value = null;
             ResetPivotFor(d);
+            ResetTrendFor(d);
         });
         if (isSample)
         {
@@ -572,6 +629,8 @@ public sealed class LensStore : IDisposable
         ShowToast($"已选择列「{column}」，补上条件值后点「添加筛选」");
     }
 
+    public void InvalidateTrendSource() => _trendSourceKey = string.Empty;
+
     // ------------------------------------------------------------------ filters
 
     public void AddFilter(FilterCondition filter)
@@ -584,6 +643,8 @@ public sealed class LensStore : IDisposable
             Filters.Value = list;
             PageIndex.Value = 0;
             RefreshPivotCore(d);
+            InvalidateTrendSource();
+            RefreshTrend();
         });
         ShowToast($"已添加筛选：{filter.Column} {LensText.OperatorLabel(filter.Operator)} {(filter.Value.Length == 0 ? "（空）" : filter.Value)}");
     }
@@ -599,6 +660,8 @@ public sealed class LensStore : IDisposable
             Filters.Value = list;
             PageIndex.Value = 0;
             RefreshPivotCore(d);
+            InvalidateTrendSource();
+            RefreshTrend();
         });
     }
 
@@ -611,6 +674,8 @@ public sealed class LensStore : IDisposable
             Filters.Value = Array.Empty<FilterCondition>();
             PageIndex.Value = 0;
             RefreshPivotCore(d);
+            InvalidateTrendSource();
+            RefreshTrend();
         });
         ShowToast("已清除全部筛选条件");
     }

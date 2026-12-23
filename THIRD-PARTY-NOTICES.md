@@ -5,7 +5,7 @@ AwaLens 的应用逻辑、分析核心、界面、示例数据、图标与截图
 | 组件 | 版本 / 来源 | 许可 | 用途 |
 | --- | --- | --- | --- |
 | **AwAUI** 官方包：`AwAUI`、`AwAUI.Markup`、`AwAUI.Shadcn`、`AwAUI.Tailwind`、`AwAUI.Icons.Lucide`、`AwAUI.Charts`、`AwAUI.Desktop.App`、`AwAUI.Browser.App`、`AwAUI.Headless`、`AwAUI.DevTools`（仅 Debug）及其传递依赖 | 0.3.8 · <https://github.com/AwAUI/AwAUI> | 遵循 AwAUI 官方仓库许可 | 跨平台原生 UI 栈、CSS/Tailwind 引擎、矢量图表、桌面 / WebAssembly 宿主、无头测试与 DevTools |
-| **Noto Sans SC** 静态子集 `NotoSansSC-Medium.ttf` | 由系统 `NotoSansSC-VF.ttf` 经 `tools/subset_font.py` 实例化为 wght=500 并按项目用字裁剪；Google / Adobe | SIL Open Font License 1.1（全文：`src/AwaLens.Browser/wwwroot/fonts/OFL.txt`） | 浏览器端中文回退字体，离线渲染 |
+| **Noto Sans SC** 两份静态子集：浏览器端 `NotoSansSC-Medium.ttf`（界面 + 示例字符，约 283 KB）与桌面端内嵌 `src/AwaLens.Desktop/Assets/NotoSansSC-Medium.ttf`（额外并入 GB2312 全部 6763 个汉字，共 6966 字符，约 2.18 MB） | 由系统 `NotoSansSC-VF.ttf` 经 `tools/subset_font.py` 实例化为 wght=500 并用 fontTools 按项目字符裁剪；Google / Adobe | SIL Open Font License 1.1（全文：`src/AwaLens.Browser/wwwroot/fonts/OFL.txt`） | 浏览器端与桌面端统一中文界面 / 数据列渲染，离线可用、小字号清晰 |
 | **Lucide** 图标造型参考 | <https://lucide.dev> · ISC License | ISC | `src/AwaLens/Components/AppIcon.awaui` 中手写 SVG 路径的造型参考（未直接拷贝图标字体或图标包文件） |
 | **xUnit**、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | NuGet | Apache-2.0 / MIT | 仅开发 / 测试期使用，不随应用发布 |
 
@@ -18,4 +18,4 @@ AwaLens 的应用逻辑、分析核心、界面、示例数据、图标与截图
 
 ## 许可
 
-AwaLens 自身代码以 **MIT License** 发布（见 `LICENSE`）。第三方组件按各自许可分发；若需再分发 Noto Sans SC 字体，请保留 `OFL.txt`。
+AwaLens 自身代码以 **MIT License** 发布（见 `LICENSE`）。第三方组件按各自许可分发；桌面端分发包内嵌的 `Noto Sans SC Medium` 子集同属 SIL OFL 1.1，若需再分发请保留 `OFL.txt` 许可文本。

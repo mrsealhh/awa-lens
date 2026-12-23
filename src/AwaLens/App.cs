@@ -31,5 +31,7 @@ public sealed class App : Application
     {
         options.Title = "AwaLens · 数据透视镜";
         options.Size = new Size(1440, 900);
+        // 桌面端小字号中文在默认 Grayscale 下会发虚：Auto 让平台选择最清晰的字形抗锯齿（Windows 走 ClearType）。
+        options.TextAntialiasing = TextAntialiasingMode.Auto;
     }
 }
