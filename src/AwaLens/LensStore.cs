@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -28,6 +28,7 @@ public sealed record SavedView(
     string Name,
     string DatasetId,
     LensTab Tab,
+    ChartKind Chart,
     string RowColumn,
     string? ColumnColumn,
     string MeasureColumn,
@@ -119,6 +120,81 @@ public sealed class LensStore : IDisposable
 
     public void Dispose()
     {
+    }
+
+    /// <summary>
+    /// 启动参数（桌面端命令行 / 截图脚本使用）：
+    /// --sample &lt;orders|saas|weather&gt; 初始数据集；--tab &lt;overview|table|pivot&gt; 初始页签；
+    /// --dark / --light 初始主题；--topn &lt;n&gt; 初始 Top N。
+    /// </summary>
+    public void ApplyStartArgs(IReadOnlyList<string>? args)
+    {
+        if (args is null || args.Count == 0) return;
+
+        string? sample = null;
+        string? tab = null;
+        string? chart = null;
+        bool? dark = null;
+        int? topN = null;
+
+        for (int i = 0; i < args.Count; i++)
+        {
+            string a = args[i] ?? string.Empty;
+            string next = i + 1 < args.Count ? args[i + 1] ?? string.Empty : string.Empty;
+            switch (a.ToLowerInvariant())
+            {
+                case "--sample":
+                    if (next.Length > 0) { sample = next; i++; }
+                    break;
+                case "--tab":
+                    if (next.Length > 0) { tab = next; i++; }
+                    break;
+                case "--chart":
+                    if (next.Length > 0) { chart = next; i++; }
+                    break;
+                case "--dark":
+                    dark = true;
+                    break;
+                case "--light":
+                    dark = false;
+                    break;
+                case "--topn":
+                    if (int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) { topN = n; i++; }
+                    break;
+            }
+        }
+
+        try
+        {
+            if (dark is not null) Dark.Value = dark.Value;
+            if (sample is not null && LensCatalog.Samples.Any(s => s.Id == sample))
+            {
+                LoadSample(sample, announce: false);
+            }
+            if (topN is not null) SetTopN(topN.Value);
+            if (chart is not null)
+            {
+                switch (chart.ToLowerInvariant())
+                {
+                    case "bar": Chart.Value = ChartKind.Bar; break;
+                    case "line": Chart.Value = ChartKind.Line; break;
+                    case "pie": Chart.Value = ChartKind.Pie; break;
+                }
+            }
+            if (tab is not null)
+            {
+                switch (tab.ToLowerInvariant())
+                {
+                    case "overview": Tab.Value = LensTab.Overview; break;
+                    case "table": Tab.Value = LensTab.Table; break;
+                    case "pivot": Tab.Value = LensTab.Pivot; break;
+                }
+            }
+        }
+        catch
+        {
+            // 启动参数只影响初始视图，解析失败时保持默认状态即可。
+        }
     }
 
     // ------------------------------------------------------------------ derived helpers
@@ -257,17 +333,32 @@ public sealed class LensStore : IDisposable
 
         string row = rowCols.Count > 0 ? rowCols[0] : d.Columns[d.Columns.Count > 0 ? 0 : 0];
         string? col = null;
+        // 列维度优先选低基数的类别列（2–8 个取值），避免把 16 个城市铺成 16 个系列
         foreach (var c in rowCols)
         {
-            if (c != row && KindOfIn(d, c) != ColumnKind.Date)
+            if (c == row) continue;
+            int idx = d.ColumnIndex(c);
+            if (idx < 0 || d.Kinds[idx] == ColumnKind.Date) continue;
+            int unique = d.Profiles[idx].UniqueCount;
+            if (unique >= 2 && unique <= 8)
             {
                 col = c;
                 break;
             }
         }
-        if (col is null && rowCols.Count > 1 && KindOfIn(d, row) == ColumnKind.Date)
+        if (col is null)
         {
-            col = null;
+            foreach (var c in rowCols)
+            {
+                if (c == row) continue;
+                int idx = d.ColumnIndex(c);
+                if (idx < 0 || d.Kinds[idx] == ColumnKind.Date) continue;
+                if (d.Profiles[idx].UniqueCount >= 2 && d.Profiles[idx].UniqueCount <= 24)
+                {
+                    col = c;
+                    break;
+                }
+            }
         }
 
         string measure = measures.Count > 0 ? measures[0] : d.Columns[0];
@@ -768,7 +859,7 @@ public sealed class LensStore : IDisposable
         string clean = string.IsNullOrWhiteSpace(name) ? $"视图 {SavedViews.Value.Count + 1}" : name.Trim();
         if (clean.Length > 24) clean = clean[..24];
 
-        var view = new SavedView(clean, d.Id, Tab.Value, cfg.RowColumn, cfg.ColumnColumn, cfg.MeasureColumn,
+        var view = new SavedView(clean, d.Id, Tab.Value, Chart.Value, cfg.RowColumn, cfg.ColumnColumn, cfg.MeasureColumn,
             cfg.Aggregate, cfg.RowGrain, cfg.ColumnGrain, Filters.Value.ToArray());
 
         var list = SavedViews.Value.Where(v => !(v.Name == clean && v.DatasetId == d.Id)).ToList();
@@ -813,7 +904,7 @@ public sealed class LensStore : IDisposable
             {
                 Filters.Value = view.Filters.ToArray();
                 PivotConfig.Value = cfg;
-                Chart.Value = RecommendChart(d, cfg);
+                Chart.Value = Enum.IsDefined(typeof(ChartKind), view.Chart) ? view.Chart : RecommendChart(d, cfg);
                 PageIndex.Value = 0;
                 Tab.Value = view.Tab;
                 RefreshPivotCore(d);
@@ -851,6 +942,7 @@ public sealed class LensStore : IDisposable
             }
             lines.Add(string.Join("|",
                 E(v.Name), E(v.DatasetId), ((int)v.Tab).ToString(CultureInfo.InvariantCulture),
+                ((int)v.Chart).ToString(CultureInfo.InvariantCulture),
                 E(v.RowColumn), E(v.ColumnColumn ?? string.Empty), E(v.MeasureColumn),
                 ((int)v.Aggregate).ToString(CultureInfo.InvariantCulture),
                 ((int)v.RowGrain).ToString(CultureInfo.InvariantCulture),
@@ -869,25 +961,26 @@ public sealed class LensStore : IDisposable
             foreach (var line in raw.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 var parts = line.Split('|');
-                if (parts.Length < 10) continue;
+                if (parts.Length < 11) continue;
                 string name = D(parts[0]);
                 string ds = D(parts[1]);
                 if (name.Length == 0 || ds.Length == 0) continue;
                 if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tab)) continue;
-                if (!int.TryParse(parts[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int agg)) continue;
-                if (!int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out int rg)) continue;
-                if (!int.TryParse(parts[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cg)) continue;
-                string colCol = D(parts[4]);
+                if (!int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int chart)) continue;
+                if (!int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out int agg)) continue;
+                if (!int.TryParse(parts[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out int rg)) continue;
+                if (!int.TryParse(parts[9], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cg)) continue;
+                string colCol = D(parts[5]);
                 var filters = new List<FilterCondition>();
-                foreach (var fp in parts[9].Split(';', StringSplitOptions.RemoveEmptyEntries))
+                foreach (var fp in parts[10].Split(';', StringSplitOptions.RemoveEmptyEntries))
                 {
                     var f = fp.Split(',');
                     if (f.Length != 3) continue;
                     if (!int.TryParse(D(f[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out int op)) continue;
                     filters.Add(new FilterCondition(D(f[0]), (FilterOperator)op, D(f[2])));
                 }
-                list.Add(new SavedView(name, ds, (LensTab)tab, D(parts[3]), colCol.Length == 0 ? null : colCol,
-                    D(parts[5]), (MeasureAggregate)agg, (DateGrain)rg, (DateGrain)cg, filters));
+                list.Add(new SavedView(name, ds, (LensTab)tab, (ChartKind)chart, D(parts[4]), colCol.Length == 0 ? null : colCol,
+                    D(parts[6]), (MeasureAggregate)agg, (DateGrain)rg, (DateGrain)cg, filters));
                 if (list.Count >= 12) break;
             }
         }

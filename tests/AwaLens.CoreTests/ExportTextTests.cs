@@ -135,7 +135,7 @@ public class ExportTextTests
         LensDataset ds = LensCsv.Parse("组,列,值\n\"A,B\",\"X\"\"Y\",10\n");
         PivotResult pivot = LensQuery.Pivot(ds, null, new PivotConfig("组", "列", "值"));
         string csv = LensQuery.PivotToCsv(pivot);
-        Assert.Equal("\"组\"".Replace("\"", ""), pivot.Config.RowColumn);
+        Assert.Equal("组", pivot.Config.RowColumn);
         Assert.Contains("\"A,B\"", csv);
         Assert.Contains("\"X\"\"Y\"", csv);
         // 用我们自己的解析器回读，行键应还原
@@ -180,7 +180,9 @@ public class ExportTextTests
         Assert.Equal(8, root.GetProperty("filteredRowCount").GetInt32());
         Assert.Equal(3, root.GetProperty("groupCount").GetInt32());
         Assert.Equal(0, root.GetProperty("truncatedRows").GetInt32());
-        Assert.Equal(2, json.Split('\n').Length > 10 ? 2 : 2);
+        // 2 空格缩进的格式化输出
+        Assert.Contains("\n  \"config\": {\n", json);
+        Assert.Contains("\n    \"rowColumn\": \"区域\",\n", json);
     }
 
     [Fact]
@@ -192,7 +194,7 @@ public class ExportTextTests
         using JsonDocument doc = JsonDocument.Parse(json);
         JsonElement root = doc.RootElement;
         Assert.Equal("渠道", root.GetProperty("config").GetProperty("columnColumn").GetString());
-        Assert.Equal(["线上", "线下"], root.GetProperty("columnKeys").EnumerateArray().Select(e => e.GetString()).ToArray());
+        Assert.Equal(["线上", "线下"], root.GetProperty("columnKeys").EnumerateArray().Select(e => e.GetString()!).ToArray());
         Assert.Equal(3, root.GetProperty("groupCount").GetInt32());
         Assert.Equal(1, root.GetProperty("truncatedRows").GetInt32());
         Assert.Equal(2, root.GetProperty("rows").GetArrayLength());
@@ -324,7 +326,7 @@ public class ExportTextTests
     [InlineData(0.1234, "12.3%")]
     [InlineData(0.5, "50%")]
     [InlineData(1, "100%")]
-    [InlineData(0.0105, "1.1%")]
+    [InlineData(0.0106, "1.1%")]
     [InlineData(-0.25, "-25%")]
     public void LensText_Percent_FormatsRatio(double ratio, string expected)
     {

@@ -1149,17 +1149,21 @@
 /* ── 洞察卡片 ── */
 
 .insight-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
+.insight-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.insight-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.insight-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.insight-grid.cols-1 { grid-template-columns: 1fr; }
+
 .insight-card {
   display: flex;
-  flex: 1 1 236px;
   flex-direction: column;
   min-width: 0;
-  padding: 15px 17px 17px;
+  padding: 15px 16px 17px;
   border-radius: 15px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line-strong);
@@ -1609,8 +1613,8 @@
 .dt-cell {
   display: flex;
   align-items: center;
-  flex: 0 0 156px;
-  width: 156px;
+  flex: 0 0 132px;
+  width: 132px;
   min-width: 0;
   height: 40px;
   padding: 0 14px;
@@ -2416,7 +2420,15 @@
   .quality-copy { max-width: 170px; }
 }
 
+@media (max-width: 1280px) {
+  .insight-grid,
+  .insight-grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 980px) {
+  .insight-grid,
+  .insight-grid.cols-4,
+  .insight-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sidebar { display: none; }
   .content { padding: 20px 20px 40px; }
   .topbar { padding: 0 20px; }
@@ -2441,6 +2453,10 @@
   .hero-facts { gap: 6px; }
   .modal-card { margin-left: 0; left: 20px; right: 20px; width: auto; margin-top: 0; top: 20px; max-width: none; max-height: calc(100% - 40px); }
   .import-row { flex-direction: column; align-items: stretch; }
+  .insight-grid,
+  .insight-grid.cols-4,
+  .insight-grid.cols-3,
+  .insight-grid.cols-2 { grid-template-columns: 1fr; }
   .toast { left: 14px; right: 14px; width: auto; margin-left: 0; }
 }
 

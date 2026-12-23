@@ -1,9 +1,4 @@
-﻿@namespace AwaLens.Components
-@using System.Collections.Generic
-@using System.Linq
-@using AwAUI.UI
-@using AwaLens
-@using AwaLens.Core
+@namespace AwaLens.Components
 
 <div class="filter-bar">
     <div class="filter-builder">
@@ -13,7 +8,7 @@
                 <text class="picker-text">@(string.IsNullOrEmpty(Store.DraftColumn.Value) ? "选择列" : Store.DraftColumn.Value)</text>
                 <AppIcon Name="chevron-down" Class="ic-xs" />
             </div>
-            @if (_picker == "col")
+            @if (Picker == "col")
             {
                 <div class="picker-scrim" @onclick="Close"></div>
                 <div class="picker-panel">
@@ -36,7 +31,7 @@
                 <text class="picker-text">@LensText.OperatorLabel(Store.DraftOp.Value)</text>
                 <AppIcon Name="chevron-down" Class="ic-xs" />
             </div>
-            @if (_picker == "op")
+            @if (Picker == "op")
             {
                 <div class="picker-scrim" @onclick="Close"></div>
                 <div class="picker-panel picker-panel-sm">
@@ -91,15 +86,15 @@
 
     sealed record ChipView(int Index, string Text);
 
-    void Toggle(string id) => _picker = _picker == id ? string.Empty : id;
+    void Toggle(string id) => Picker = Picker == id ? string.Empty : id;
 
-    void Close() => _picker = string.Empty;
+    void Close() => Picker = string.Empty;
 
     void ToggleColPicker() => Toggle("col");
 
     void ToggleOpPicker() => Toggle("op");
 
-    string PickerClass(string id) => _picker == id ? "picker-btn filter-picker open" : "picker-btn filter-picker";
+    string PickerClass(string id) => Picker == id ? "picker-btn filter-picker open" : "picker-btn filter-picker";
 
     static string ItemClass(bool selected) => selected ? "picker-item selected" : "picker-item";
 
@@ -141,13 +136,13 @@
 
     void PickColumn(string name)
     {
-        _picker = string.Empty;
+        Picker = string.Empty;
         Store.SetDraftColumn(name);
     }
 
     void PickOp(FilterOperator op)
     {
-        _picker = string.Empty;
+        Picker = string.Empty;
         Store.SetDraftOp(op);
     }
 
@@ -155,7 +150,7 @@
 
     void Add()
     {
-        _picker = string.Empty;
+        Picker = string.Empty;
         Store.SubmitDraftFilter();
     }
 }

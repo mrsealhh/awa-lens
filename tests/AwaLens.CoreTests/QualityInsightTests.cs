@@ -62,11 +62,12 @@ public class QualityInsightTests
         Assert.Equal(0.5, ds.Profiles[0].MissingRate, 10);
         Assert.Equal(92, ds.QualityScore);
 
-        // a 列 100% 缺失：每列缺失扣分封顶 12；a/b/c/d 都是常量列各扣 2
+        // a 列 100% 缺失：每列缺失扣分封顶 12；a/b/d 都是常量列各扣 2；c 列各不相同避免重复行
         var sb = new StringBuilder("a,b,c,d\n");
-        for (int i = 0; i < 10; i++) sb.Append(",x,y,z\n");
+        for (int i = 0; i < 10; i++) sb.Append(",x,").Append(i + 1).Append(",z\n");
         LensDataset many = LensCsv.Parse(sb.ToString());
-        Assert.Equal(100 - 12 - 8, many.QualityScore);
+        Assert.Equal(0, many.DuplicateRowCount);
+        Assert.Equal(100 - 12 - 6, many.QualityScore);
     }
 
     [Fact]
@@ -117,7 +118,7 @@ public class QualityInsightTests
         LensDataset ds = LensCsv.Parse("区域,销售额\n甲,80\n乙,20");
         Insight first = ds.Insights[0];
         Assert.Equal("concentration", first.Id);
-        Assert.Equal("甲 贡献了 80% 的销售额", first.Title);
+        Assert.Equal("甲贡献了 80% 的销售额", first.Title);
         Assert.Equal(InsightTone.Positive, first.Tone);
         Assert.Equal("pie", first.Icon);
         Assert.Contains("乙", first.Detail);
@@ -128,7 +129,8 @@ public class QualityInsightTests
     [Fact]
     public void Insights_Concentration_Below25Percent_DoesNotTrigger()
     {
-        LensDataset ds = LensCsv.Parse("区域,销售额\n甲,24\n乙,19\n丙,19\n丁,19\n戊,19");
+        // 最高占比 24%（< 25%），且数值分布不产生离群值
+        LensDataset ds = LensCsv.Parse("区域,销售额\n甲,24\n乙,21\n丙,20\n丁,18\n戊,17");
         Assert.DoesNotContain("concentration", ds.Insights.Select(i => i.Id));
         Assert.Equal(["clean", "summary"], ds.Insights.Select(i => i.Id).ToArray());
     }
@@ -187,7 +189,7 @@ public class QualityInsightTests
         string csv = "数值,备注\n10,x\n11,x\n12,x\n11,x\n10,x\n12,x\n11,x\n10,x\n100,x";
         LensDataset ds = LensCsv.Parse(csv);
         Insight outl = ds.Insights.First(i => i.Id == "outliers");
-        Assert.Equal("数值 有 1 个离群值", outl.Title);
+        Assert.Equal("数值有 1 个离群值", outl.Title);
         Assert.Equal("alert", outl.Icon);
         Assert.Contains("最高为 100", outl.Detail);
         Assert.Contains("中位数", outl.Detail);
@@ -224,8 +226,8 @@ public class QualityInsightTests
         Assert.Equal(InsightTone.Warning, missing.Tone);
         Assert.Equal("shield", missing.Icon);
         Assert.Contains("备注", missing.Detail);
-        Assert.Contains("20%", missing.Detail);
-        Assert.Contains("20", missing.Detail.Replace("20%", "20"));
+        Assert.Contains("40%", missing.Detail); // 5 行中缺失 2 行
+        Assert.Contains("缺失 2 行", missing.Detail);
     }
 
     [Fact]
@@ -328,12 +330,39 @@ public class QualityInsightTests
         sb.Append("2025-06-15,华东,999,99\n");
         sb.Append("2025-06-15,华东,999,99\n");
         LensDataset ds = LensCsv.Parse(sb.ToString());
-        Assert.Equal(5, ds.Insights.Count);
-        Assert.Equal("missing", ds.Insights[0].Id);
-        Assert.Contains("trend", ds.Insights.Select(i => i.Id));
-        Assert.Contains("concentration", ds.Insights.Select(i => i.Id));
-        Assert.Contains("outliers", ds.Insights.Select(i => i.Id));
-        Assert.Equal("duplicate", ds.Insights[4].Id);
-        Assert.DoesNotContain("correlation", ds.Insights.Select(i => i.Id));
+        // 缺失（数量，6 行）与重复行（3 行）合并为一张质量卡（占 2 个槽位），不再出现 duplicate 卡
+        Assert.Equal(4, ds.Insights.Count);
+        Assert.Equal(["missing", "trend", "concentration", "outliers"], ds.Insights.Select(i => i.Id).ToArray());
+        Assert.DoesNotContain("duplicate", ds.Insights.Select(i => i.Id));
+        Assert.Equal("数量缺失 12%，另有 3 行重复", ds.Insights[0].Title);
+        Assert.Contains("3 行完全重复", ds.Insights[0].Detail);
+    }
+
+    [Fact]
+    public void Insights_MissingAndDuplicates_MergeIntoOneQualityCard()
+    {
+        // 备注缺失 1/4 = 25%；第 0 行与第 2 行完全重复（1 行重复）；无其他规则触发
+        LensDataset ds = LensCsv.Parse("名称,备注,城市\n甲,a,上海\n乙,,上海\n甲,a,上海\n丙,b,北京");
+        Assert.Equal(1, ds.DuplicateRowCount);
+        Assert.Equal(["missing", "summary"], ds.Insights.Select(i => i.Id).ToArray());
+        Insight merged = ds.Insights[0];
+        Assert.Equal("备注缺失 25%，另有 1 行重复", merged.Title);
+        Assert.Equal(InsightTone.Warning, merged.Tone);
+        Assert.Equal("shield", merged.Icon);
+        Assert.Contains("“备注”缺失最严重", merged.Detail);
+        Assert.Contains("缺失 1 行", merged.Detail);
+        Assert.Contains("25%", merged.Detail);
+        Assert.Contains("1 行完全重复", merged.Detail);
+        Assert.Contains("去重", merged.Detail);
+        Assert.DoesNotContain("duplicate", ds.Insights.Select(i => i.Id));
+    }
+
+    [Fact]
+    public void Insights_Trend_LatinMeasureName_HasSpacesAroundIt()
+    {
+        LensDataset ds = LensCsv.Parse("月份,MRR\n2025-01,100\n2025-02,100\n2025-03,80\n2025-04,110");
+        Insight trend = ds.Insights.First(i => i.Id == "trend");
+        Assert.Equal("4 月 MRR 较 3 月增长 38%", trend.Title);
+        Assert.Equal(InsightTone.Positive, trend.Tone);
     }
 }

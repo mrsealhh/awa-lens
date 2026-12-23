@@ -42,9 +42,15 @@ COMMON_SYMBOLS = (
 )
 
 
+# Brand vocabulary used by the web splash / welcome copy, kept in the subset even
+# if a given string only lives in static HTML at the moment the font is built.
+BRAND_TEXT = "AwaLens 数据透视镜 把 CSV 拖进来，30 秒看懂一份数据 本地解析 数据零上传 自动体检 洞察 零代码透视 图表 夜间账本"
+
+
 def collect_chars() -> set[str]:
     chars: set[str] = set(chr(c) for c in range(0x20, 0x7F))
     chars.update(COMMON_SYMBOLS)
+    chars.update(BRAND_TEXT)
     for rel in SCAN_ROOTS:
         base = os.path.join(ROOT, rel)
         if not os.path.isdir(base):

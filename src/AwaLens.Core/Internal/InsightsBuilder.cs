@@ -13,16 +13,19 @@ internal static class InsightsBuilder
 
     private readonly struct Candidate
     {
-        public Candidate(int priority, int order, Insight insight)
+        public Candidate(int priority, int order, Insight insight, int slots = 1)
         {
             Priority = priority;
             Order = order;
             Insight = insight;
+            Slots = slots;
         }
 
         public int Priority { get; }
         public int Order { get; }
         public Insight Insight { get; }
+        /// <summary>占用 5 条上限的槽位数；缺失+重复合并卡占 2 个槽位，避免低优先级洞察简单顶替重复卡。</summary>
+        public int Slots { get; }
     }
 
     public static IReadOnlyList<Insight> Build(
@@ -41,8 +44,8 @@ internal static class InsightsBuilder
         int measureCol = PickMeasureColumn(columns, kinds, profiles);
         int catCol = PickCategoryColumn(profiles);
 
-        // 1) 缺失 / 质量
-        AddMissingOrQuality(candidates, profiles, qualityScore, duplicateCount, rowCount, parseWarnings);
+        // 1) 缺失 / 质量（缺失与重复行同时存在时合并为一张卡）
+        bool mergedMissingDuplicate = AddMissingOrQuality(candidates, profiles, qualityScore, duplicateCount, rowCount, parseWarnings);
 
         // 2) 时间趋势
         if (measureCol >= 0)
@@ -70,8 +73,8 @@ internal static class InsightsBuilder
         Insight? outliers = BuildOutliers(columns, kinds, profiles, caches);
         if (outliers is not null) candidates.Add(new Candidate(85, candidates.Count, outliers));
 
-        // 5) 重复行
-        if (duplicateCount > 0)
+        // 5) 重复行（已并入缺失/质量卡时不再单独出卡）
+        if (duplicateCount > 0 && !mergedMissingDuplicate)
         {
             double ratio = rowCount > 0 ? duplicateCount / (double)rowCount : 0d;
             var dup = new Insight(
@@ -94,9 +97,13 @@ internal static class InsightsBuilder
         });
 
         var result = new List<Insight>(MaxInsights);
-        for (int i = 0; i < candidates.Count && result.Count < MaxInsights; i++)
+        int usedSlots = 0;
+        for (int i = 0; i < candidates.Count; i++)
         {
-            result.Add(candidates[i].Insight);
+            Candidate candidate = candidates[i];
+            if (usedSlots + candidate.Slots > MaxInsights) break;
+            result.Add(candidate.Insight);
+            usedSlots += candidate.Slots;
         }
 
         Insight summary = BuildSummary(columns, kinds, rowCount);
@@ -145,7 +152,8 @@ internal static class InsightsBuilder
         return -1;
     }
 
-    private static void AddMissingOrQuality(
+    /// <summary>添加缺失/质量洞察；返回 true 表示缺失与重复行已合并到同一张卡，调用方不应再单独添加重复行洞察。</summary>
+    private static bool AddMissingOrQuality(
         List<Candidate> candidates,
         ColumnProfile[] profiles,
         int qualityScore,
@@ -173,6 +181,21 @@ internal static class InsightsBuilder
 
         if (missingCols > 0 && worst is not null)
         {
+            if (duplicateCount > 0)
+            {
+                int missingPct = (int)Math.Round(worst.MissingRate * 100d, MidpointRounding.AwayFromZero);
+                double dupRatio = rowCount > 0 ? duplicateCount / (double)rowCount : 0d;
+                string dupText = duplicateCount.ToString(CultureInfo.InvariantCulture);
+                var merged = new Insight(
+                    "missing",
+                    $"{worst.Name}缺失 {missingPct.ToString(CultureInfo.InvariantCulture)}%，另有 {dupText} 行重复",
+                    $"“{worst.Name}”缺失最严重：缺失 {worst.MissingCount.ToString(CultureInfo.InvariantCulture)} 行（{LensText.Percent(worst.MissingRate)}，共 {rowCount.ToString(CultureInfo.InvariantCulture)} 行），另有 {dupText} 行完全重复（占 {LensText.Percent(dupRatio)}）；建议先补全缺失值并去重后再分析，缺失值在统计与聚合时已自动跳过。",
+                    InsightTone.Warning,
+                    "shield");
+                candidates.Add(new Candidate(100, candidates.Count, merged, slots: 2));
+                return true;
+            }
+
             var insight = new Insight(
                 "missing",
                 $"{missingCols.ToString(CultureInfo.InvariantCulture)} 列存在缺失",
@@ -191,6 +214,7 @@ internal static class InsightsBuilder
                 "shield");
             candidates.Add(new Candidate(95, candidates.Count, insight));
         }
+        return false;
     }
 
     private static Insight? BuildConcentration(
@@ -238,7 +262,7 @@ internal static class InsightsBuilder
         string catName = columns[catCol];
         string topKey = groups[0].Key;
         int pct = (int)Math.Round(share * 100d, MidpointRounding.AwayFromZero);
-        string title = $"{topKey} 贡献了 {pct.ToString(CultureInfo.InvariantCulture)}% 的{measureName}";
+        string title = $"{topKey}贡献了 {pct.ToString(CultureInfo.InvariantCulture)}% 的{measureName}";
 
         string detail;
         if (groups.Count >= 2)
@@ -329,7 +353,10 @@ internal static class InsightsBuilder
         int pct = (int)Math.Round(bestAbs * 100d, MidpointRounding.AwayFromZero);
         string period = useMonth ? "月" : "日";
 
-        string title = $"{curLabel}{measureName}较 {prevLabel}{dir} {pct.ToString(CultureInfo.InvariantCulture)}%";
+        bool latinMeasure = measureName.Length > 0 && char.IsAsciiLetter(measureName[0]);
+        string title = latinMeasure
+            ? $"{curLabel} {measureName} 较 {prevLabel}{dir} {pct.ToString(CultureInfo.InvariantCulture)}%"
+            : $"{curLabel}{measureName}较 {prevLabel}{dir} {pct.ToString(CultureInfo.InvariantCulture)}%";
         string detail = $"{curLabel}合计 {LensText.Number(bestCur)}，{prevLabel}为 {LensText.Number(bestPrev)}，环比{(up ? "+" : "-")}{pct.ToString(CultureInfo.InvariantCulture)}%；口径：按{measureName}求和对比相邻{period}区间。";
         return new Insight("trend", title, detail, up ? InsightTone.Positive : InsightTone.Warning, up ? "trend-up" : "trend-down");
     }
@@ -392,7 +419,7 @@ internal static class InsightsBuilder
         if (bestCol < 0 || bestCount <= 0) return null;
 
         string colName = columns[bestCol];
-        string title = $"{colName} 有 {bestCount.ToString(CultureInfo.InvariantCulture)} 个离群值";
+        string title = $"{colName}有 {bestCount.ToString(CultureInfo.InvariantCulture)} 个离群值";
         string detail;
         if (bestMedian > 0)
         {

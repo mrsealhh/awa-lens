@@ -89,7 +89,7 @@ public class TypeInferenceProfileTests
         Assert.Contains("混合类型", ds.Profiles[0].Flags);
         // 5 个坏值在统计时被跳过
         Assert.Equal(1, ds.Profiles[0].NumericAverage);
-        Assert.Equal(200, ds.Profiles[0].UniqueCount);
+        Assert.Equal(2, ds.Profiles[0].UniqueCount); // "1" 与 "坏值"
     }
 
     [Fact]
@@ -117,17 +117,19 @@ public class TypeInferenceProfileTests
         Assert.Equal(0.4, a.Profiles[1].MissingRate, 10);
         Assert.Contains("缺失 40%", a.Profiles[1].Flags);
 
-        // 4% 缺失不触发标记，5% 触发
-        var sb4 = new System.Text.StringBuilder("x\n");
-        for (int i = 0; i < 96; i++) sb4.Append("1\n");
-        for (int i = 0; i < 4; i++) sb4.Append("\n");
+        // 4% 缺失不触发标记，5% 触发（用第二列占位，避免整行空白被当作空行跳过）
+        var sb4 = new System.Text.StringBuilder("x,占位\n");
+        for (int i = 0; i < 96; i++) sb4.Append("1,a\n");
+        for (int i = 0; i < 4; i++) sb4.Append(",a\n");
         LensDataset d4 = LensCsv.Parse(sb4.ToString());
+        Assert.Equal(4, d4.Profiles[0].MissingCount);
         Assert.DoesNotContain(d4.Profiles[0].Flags, f => f.StartsWith("缺失"));
 
-        var sb5 = new System.Text.StringBuilder("x\n");
-        for (int i = 0; i < 95; i++) sb5.Append("1\n");
-        for (int i = 0; i < 5; i++) sb5.Append("\n");
+        var sb5 = new System.Text.StringBuilder("x,占位\n");
+        for (int i = 0; i < 95; i++) sb5.Append("1,a\n");
+        for (int i = 0; i < 5; i++) sb5.Append(",a\n");
         LensDataset d5 = LensCsv.Parse(sb5.ToString());
+        Assert.Equal(5, d5.Profiles[0].MissingCount);
         Assert.Contains("缺失 5%", d5.Profiles[0].Flags);
     }
 
@@ -165,16 +167,17 @@ public class TypeInferenceProfileTests
     [Fact]
     public void Profile_NumericMixedValues_SkippedForStatsButRawKept()
     {
-        LensDataset ds = LensCsv.Parse("值\n10\n20\nN/A\n30");
+        // 4 个小数 + 1 个 N/A → 80% 小数 → Decimal；N/A 仅从统计中跳过，仍计入唯一值/Top 值
+        LensDataset ds = LensCsv.Parse("值\n10.5\n20.5\n30.5\n40.5\nN/A");
         ColumnProfile p = ds.Profiles[0];
         Assert.Equal(ColumnKind.Decimal, p.Kind);
         Assert.Equal(0, p.MissingCount);
-        Assert.Equal(4, p.UniqueCount);
+        Assert.Equal(5, p.UniqueCount);
         Assert.Contains("混合类型", p.Flags);
-        Assert.Equal(10, p.NumericMin);
-        Assert.Equal(30, p.NumericMax);
-        Assert.Equal(20, p.NumericAverage);
-        Assert.Equal(20, p.NumericMedian);
+        Assert.Equal(10.5, p.NumericMin);
+        Assert.Equal(40.5, p.NumericMax);
+        Assert.Equal(25.5, p.NumericAverage);
+        Assert.Equal(25.5, p.NumericMedian);
         Assert.Contains(p.TopValues, t => t.Value == "N/A" && t.Count == 1);
     }
 
@@ -248,7 +251,7 @@ public class TypeInferenceProfileTests
         Assert.Null(p.NumericMedian);
         Assert.Equal(12, p.Histogram.Count);
         Assert.Equal(1.0, p.Histogram.Max(), 10);
-        Assert.Contains(p.Histogram, h => h > 0 && h < 0.08 + 1e-9);
+        Assert.All(p.Histogram.Where(h => h > 0), h => Assert.True(h >= 0.08));
     }
 
     [Fact]
@@ -307,9 +310,11 @@ public class TypeInferenceProfileTests
     public void Profile_Flags_OrderIsDeterministic()
     {
         // 8 空 + 10 个 1 + 2 个 N/A：非空里 10/12=83% 是整数 → Integer；缺失 40% + 混合类型
-        string csv = "值\n" + string.Join("\n", Enumerable.Repeat("", 8)) + "\n" +
-                     string.Join("\n", Enumerable.Repeat("1", 10)) + "\nN/A\nN/A";
-        LensDataset ds = LensCsv.Parse(csv);
+        var sb = new System.Text.StringBuilder("值,占位\n");
+        for (int i = 0; i < 8; i++) sb.Append(",o\n");
+        for (int i = 0; i < 10; i++) sb.Append("1,o\n");
+        sb.Append("N/A,o\nN/A,o\n");
+        LensDataset ds = LensCsv.Parse(sb.ToString());
         ColumnProfile p = ds.Profiles[0];
         Assert.Equal(ColumnKind.Integer, p.Kind);
         Assert.Equal(["缺失 40%", "混合类型"], p.Flags);

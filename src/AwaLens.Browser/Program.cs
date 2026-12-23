@@ -13,5 +13,5 @@ public static class Program
 #endif
             // 浏览器端只打包我们自己的中文字体子集（fonts/ 目录由 tools/subset_font.py 生成）：
             .UseFallbackFont("fonts/NotoSansSC-Medium.ttf")
-            .RunApplicationAsync(new App("WebAssembly"), args);
+            .RunApplicationAsync(new App("WebAssembly") { StartArgs = args }, args);
 }

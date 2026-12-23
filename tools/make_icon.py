@@ -188,7 +188,11 @@ def build_master() -> Image.Image:
 def resize_from(master: Image.Image, size: int) -> Image.Image:
     if size == master.width:
         return master.copy()
-    return master.resize((size, size), Image.LANCZOS)
+    img = master.resize((size, size), Image.LANCZOS)
+    # Lanczos ringing can leave faint alpha specks outside the rounded corners.
+    alpha = img.getchannel("A").point(lambda v: 0 if v < 8 else v)
+    img.putalpha(alpha)
+    return img
 
 
 def save_ico(master: Image.Image, path: str, sizes) -> None:

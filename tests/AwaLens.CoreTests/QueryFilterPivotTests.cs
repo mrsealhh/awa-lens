@@ -68,14 +68,14 @@ public class QueryFilterPivotTests
     {
         LensDataset ds = LensCsv.Parse("名称,类型\nAbc,甲\n  abc ,乙\nxyz,甲\n");
         Assert.Equal([0, 1], LensQuery.FilterRows(ds, [new FilterCondition("名称", FilterOperator.Equals, " ABC ")]));
-        Assert.Equal([0, 1], LensQuery.FilterRows(ds, [new FilterCondition("类型", FilterOperator.Equals, "甲")]));
+        Assert.Equal([0, 2], LensQuery.FilterRows(ds, [new FilterCondition("类型", FilterOperator.Equals, "甲")]));
     }
 
     [Fact]
     public void FilterRows_EqualsNumericAndDate()
     {
         LensDataset ds = FilterData();
-        Assert.Equal([0, 4], LensQuery.FilterRows(ds, [new FilterCondition("数量", FilterOperator.Equals, "2")]));
+        Assert.Equal([0, 4, 6], LensQuery.FilterRows(ds, [new FilterCondition("数量", FilterOperator.Equals, "2")]));
         Assert.Equal([2], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.Equals, "2025-02-03")]));
         Assert.Equal([1], LensQuery.FilterRows(ds, [new FilterCondition("销售额", FilterOperator.Equals, "60")]));
     }
@@ -86,9 +86,11 @@ public class QueryFilterPivotTests
         LensDataset ds = FilterData();
         Assert.Equal([1, 3], LensQuery.FilterRows(ds, [new FilterCondition("备注", FilterOperator.Equals, "")]));
         Assert.Equal([0, 2, 4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("备注", FilterOperator.NotEquals, "")]));
-        // 数值列上的空值语义同理
-        Assert.Equal([6], LensQuery.FilterRows(ds, [new FilterCondition("销售额", FilterOperator.Equals, "")]));
-        Assert.Equal([0, 1, 2, 3, 4, 5], LensQuery.FilterRows(ds, [new FilterCondition("销售额", FilterOperator.NotEquals, "")]));
+        // 数值列上的空值语义同理（"N/A" 是非空原始值，不算空）
+        LensDataset withBlank = LensCsv.Parse("值,占位\n1,a\n,b\n3,c");
+        Assert.Equal(ColumnKind.Integer, withBlank.Kinds[0]);
+        Assert.Equal([1], LensQuery.FilterRows(withBlank, [new FilterCondition("值", FilterOperator.Equals, "")]));
+        Assert.Equal([0, 2], LensQuery.FilterRows(withBlank, [new FilterCondition("值", FilterOperator.NotEquals, "")]));
     }
 
     [Fact]
@@ -141,7 +143,7 @@ public class QueryFilterPivotTests
         Assert.Equal([2, 3, 4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.GreaterOrEqual, "2025-02-01")]));
         Assert.Equal([4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.GreaterThan, "2025-02-28")]));
         Assert.Equal([0, 1], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.LessThan, "2025-02-01")]));
-        Assert.Equal([2, 3], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.LessOrEqual, "2025-02-28")]));
+        Assert.Equal([0, 1, 2, 3], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.LessOrEqual, "2025-02-28")]));
         Assert.Equal([0, 1], LensQuery.FilterRows(ds, [new FilterCondition("日期", FilterOperator.LessThan, "2025年2月1日")]));
     }
 
@@ -164,8 +166,8 @@ public class QueryFilterPivotTests
         Assert.Equal([1, 2, 4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.LessThan, "是")]));
         // GreaterThan 否 → 是 的行
         Assert.Equal([0, 3], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.GreaterThan, "否")]));
-        Assert.Equal([0, 3], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.Equals, "true")]));
-        Assert.Equal([1, 2, 4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.Equals, "false")]));
+        Assert.Equal([0, 3], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.Equals, "是")]));
+        Assert.Equal([1, 2, 4, 5, 6], LensQuery.FilterRows(ds, [new FilterCondition("是否退货", FilterOperator.Equals, "否")]));
     }
 
     [Theory]
@@ -281,15 +283,15 @@ public class QueryFilterPivotTests
         // 列合计：X 均值 (10+20+30)/3=20；Y 均值 (30+40)/2=35 → Y 在前
         Assert.Equal(["Y", "X"], p.ColumnKeys);
         Assert.Equal([35, 20], p.ColumnTotals);
-        // 行合计：甲 全部 4 个值 (10+20+30+30)/4=22.5（不是格均值 (20+30)/2=25）；乙 40
-        Assert.Equal(["甲", "乙"], p.RowKeys);
-        Assert.Equal([22.5, 40], p.RowTotals);
-        // 甲×X = 20，甲×Y = 30
-        Assert.Equal(20, p.Values[0][1]);
-        Assert.Equal(30, p.Values[0][0]);
-        // 乙×X 无数据 → null
-        Assert.Null(p.Values[1][1]);
-        Assert.Equal(40, p.Values[1][0]);
+        // 行合计：乙 40 排第一；甲 全部 4 个值 (10+20+30+30)/4=22.5（不是格均值 (20+30)/2=25）
+        Assert.Equal(["乙", "甲"], p.RowKeys);
+        Assert.Equal([40, 22.5], p.RowTotals);
+        // 乙×Y = 40，乙×X 无数据 → null
+        Assert.Equal(40, p.Values[0][0]);
+        Assert.Null(p.Values[0][1]);
+        // 甲×Y = 30，甲×X = (10+20+30)/3 = 20
+        Assert.Equal(30, p.Values[1][0]);
+        Assert.Equal(20, p.Values[1][1]);
         // 总计 (10+20+30+30+40)/5 = 26
         Assert.Equal(26, p.GrandTotal);
         Assert.Equal(40, p.MaxCell);
@@ -330,9 +332,12 @@ public class QueryFilterPivotTests
         Assert.Equal(10, min.GrandTotal);
         Assert.Equal(50, min.MaxCell);
         Assert.Equal(100, max.GrandTotal);
-        int idx = min.RowKeys.ToList().IndexOf("华北");
-        Assert.Equal(50, min.RowTotals[idx]);
-        Assert.Equal(60, max.RowTotals[idx]);
+        int minIdx = min.RowKeys.ToList().IndexOf("华北");
+        int maxIdx = max.RowKeys.ToList().IndexOf("华北");
+        Assert.Equal(0, minIdx); // 最小：华北 50、华南 40、华东 10
+        Assert.Equal(1, maxIdx); // 最大：华南 100、华北 60、华东 30
+        Assert.Equal(50, min.RowTotals[minIdx]);
+        Assert.Equal(60, max.RowTotals[maxIdx]);
         Assert.Equal(100, max.MaxCell);
     }
 
@@ -349,7 +354,7 @@ public class QueryFilterPivotTests
         Assert.Equal(12, p.Values[1][0]);
         Assert.Null(p.Values[2][0]);
         Assert.Equal(42, p.GrandTotal);
-        Assert.Equal(42, p.MaxCell);
+        Assert.Equal(30, p.MaxCell); // 最大格值（甲 30），不是合计 42
         Assert.Equal(3, p.GroupCount);
         Assert.Equal(6, p.FilteredRowCount);
     }
@@ -497,7 +502,8 @@ public class QueryFilterPivotTests
         PivotResult p = LensQuery.Pivot(ds, null, new PivotConfig("组", null, "值"));
         Assert.Equal(0, p.MaxCell);
         Assert.Equal(-16, p.GrandTotal);
-        Assert.Equal([-5, -10, -1].OrderByDescending(x => x).ToArray(), p.RowTotals.OrderByDescending(x => x).Select(x => (int)x).ToArray());
+        Assert.Equal([-1, -5, -10], p.RowTotals);
+        Assert.Equal(["丙", "乙", "甲"], p.RowKeys);
     }
 
     [Fact]

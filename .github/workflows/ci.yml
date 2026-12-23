@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  DOTNET_MULTILEVEL_LOOKUP: 'false'
+
+jobs:
+  build-and-test:
+    name: Build & test (.NET 10)
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Show .NET info
+        run: dotnet --info
+
+      # Keep CI light: core library, both test suites and the desktop head.
+      # The WASM browser app (wasm-tools workload) and Pages deploy are built
+      # locally via scripts\deploy-browser.ps1, not in Actions.
+      - name: Build core
+        run: dotnet build src/AwaLens.Core/AwaLens.Core.csproj -c Release
+
+      - name: Test core
+        run: dotnet test tests/AwaLens.CoreTests/AwaLens.CoreTests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Test UI (headless)
+        run: dotnet test tests/AwaLens.Tests/AwaLens.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Build desktop
+        run: dotnet build src/AwaLens.Desktop/AwaLens.Desktop.csproj -c Release

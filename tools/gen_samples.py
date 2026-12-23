@@ -301,10 +301,14 @@ def gen_weather() -> None:
 
             rows.append([date.isoformat(), city, str(low_i), str(high_i), weather, precip_text, aq, str(humidity)])
 
-    # 少量「微量」降水记录（混合类型），放在 4 个小雨行上。
+    # 少量「微量」降水记录（混合类型），放在 3 个小雨行上。
     trace_candidates = [i for i, r in enumerate(rows) if r[4] == "小雨"]
     for i in sorted(rng.sample(trace_candidates, 3)):
         rows[i][5] = "微量"
+
+    # 3 行带有多余的行尾逗号（解析时会被截断并计入 ParseWarnings，模拟真实导出的小瑕疵）。
+    for i in (120, 430, 760):
+        rows[i] = rows[i] + [""]
 
     write_csv("weather.csv", header, rows)
 

@@ -31,10 +31,27 @@ const slowTimer = window.setTimeout(() => {
     }
 }, 7000);
 
+function readStartArgs() {
+    // 支持分享链接直达视图：?sample=orders&tab=pivot&chart=pie&dark=1
+    const q = new URLSearchParams(window.location.search);
+    const args = [];
+    const add = (key, flag) => {
+        const v = q.get(key);
+        if (v) args.push(flag, v);
+    };
+    add('sample', '--sample');
+    add('tab', '--tab');
+    add('chart', '--chart');
+    add('topn', '--topn');
+    if (q.get('dark') === '1' || q.get('theme') === 'dark') args.push('--dark');
+    if (q.get('light') === '1' || q.get('theme') === 'light') args.push('--light');
+    return args;
+}
+
 try {
     const runtime = await createAwAuiRuntime();
     const config = runtime.getConfig();
-    await runtime.runMain(config.mainAssemblyName, []);
+    await runtime.runMain(config.mainAssemblyName, readStartArgs());
     window.clearTimeout(slowTimer);
     document.documentElement.dataset.awauiReady = '1';
     // Give the native canvas host a couple of frames to present the first scene.

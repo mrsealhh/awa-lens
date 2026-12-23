@@ -1,3 +1,4 @@
+using System;
 using AwAUI.Desktop;
 
 namespace AwaLens.Desktop;
@@ -10,5 +11,5 @@ public static class Program
             // DevTools 仅在 Debug 构建中启用：F12 拾取、Ctrl+Shift+I 面板、--devtools 启动即开
             .UseDevToolsPanel()
 #endif
-            .RunApplication(new App("Desktop"), args);
+            .RunApplication(new App("Desktop") { StartArgs = args }, args);
 }

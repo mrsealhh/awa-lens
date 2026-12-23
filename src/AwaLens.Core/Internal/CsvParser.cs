@@ -210,10 +210,10 @@ internal static class CsvParser
                     sb.Append(c);
                     i++;
                 }
-                // 结束引号后到分隔符/换行之间的杂散字符保留（容错）。
+                // 结束引号后到分隔符/换行之间的杂散字符保留（容错），但忽略空格。
                 while (i < n && text[i] != delimiter && text[i] != '\r' && text[i] != '\n')
                 {
-                    sb.Append(text[i]);
+                    if (text[i] != ' ') sb.Append(text[i]);
                     i++;
                 }
                 fields.Add(sb.ToString());

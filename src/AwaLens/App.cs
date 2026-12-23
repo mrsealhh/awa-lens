@@ -12,6 +12,7 @@ namespace AwaLens;
 public sealed class App : Application
 {
     public string PlatformLabel { get; }
+    public string[] StartArgs { get; set; } = [];
 
     public App(string platformLabel = "Cross-Platform") => PlatformLabel = platformLabel;
 
@@ -24,7 +25,7 @@ public sealed class App : Application
         ShadcnTheme.Register();
     }
 
-    protected override Node CreateMainView() => new MainPage { PlatformLabel = PlatformLabel };
+    protected override Node CreateMainView() => new MainPage { PlatformLabel = PlatformLabel, StartArgs = StartArgs };
 
     protected override void ConfigureMainWindow(WindowOptions options)
     {

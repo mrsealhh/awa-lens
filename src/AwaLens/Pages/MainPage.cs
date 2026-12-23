@@ -10,6 +10,7 @@ namespace AwaLens.Pages;
 public sealed class MainPage : Component
 {
     public string PlatformLabel { get; set; } = "Desktop";
+    public string[] StartArgs { get; set; } = [];
 
     LensStore? _store;
 
@@ -24,6 +25,11 @@ public sealed class MainPage : Component
         base.OnMount();
         _store ??= new LensStore();
         _store.AttachPreferences(Platform?.Preferences);
+        if (StartArgs is { Length: > 0 })
+        {
+            _store.ApplyStartArgs(StartArgs);
+            StartArgs = [];
+        }
     }
 
     protected override void OnUnmount()
