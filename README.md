@@ -116,7 +116,7 @@
 
 ### 产品化界面（v1.2）
 
-| 导入 CSV / Excel 弹窗（统一文件入口） | 关于与更新（v1.2.1 已是最新 + GitHub Star 推广） |
+| 导入 CSV / Excel 弹窗（统一文件入口） | 关于与更新（自动检查更新 + GitHub Star 推广） |
 | --- | --- |
 | ![导入弹窗](docs/assets/screenshot-import-modal.png) | ![关于与更新](docs/assets/screenshot-update-center.png) |
 
