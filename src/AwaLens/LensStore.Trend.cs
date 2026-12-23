@@ -262,6 +262,7 @@ public sealed partial class LensStore
     /// <summary>重新计算趋势快照（所有趋势配置/缩放/筛选变化的统一出口）。</summary>
     public void RefreshTrend()
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             TrendResult.Value = ComputeTrend();
@@ -269,6 +270,11 @@ public sealed partial class LensStore
         catch (Exception ex)
         {
             TrendResult.Value = TrendSnapshot.Empty("趋势计算失败", ex.Message, string.Empty, TrendMode.Value);
+        }
+        finally
+        {
+            sw.Stop();
+            TrendPerf.Value = "计算 " + FormatMs(sw.Elapsed.TotalMilliseconds);
         }
     }
 

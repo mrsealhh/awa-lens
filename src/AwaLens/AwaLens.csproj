@@ -7,7 +7,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <IsAotCompatible>true</IsAotCompatible>
     <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
-  </PropertyGroup>
+    <Version>1.2.0</Version>
+    </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../AwaLens.Core/AwaLens.Core.csproj" />

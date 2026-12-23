@@ -13,21 +13,21 @@
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20%2F%20C%2314-512bd4?style=flat-square" />
   <img alt="AwAUI" src="https://img.shields.io/badge/AwAUI-0.3.8-1b6fc9?style=flat-square" />
   <img alt="platform" src="https://img.shields.io/badge/platform-Desktop%20%7C%20WebAssembly-0f766e?style=flat-square" />
-  <img alt="tests" src="https://img.shields.io/badge/tests-268%20core%20%2B%2023%20UI-22a06b?style=flat-square" />
-  <img alt="NativeAOT" src="https://img.shields.io/badge/NativeAOT-14.71%20MB-d97706?style=flat-square" />
+  <img alt="tests" src="https://img.shields.io/badge/tests-320%20core%20%2B%2084%20UI-22a06b?style=flat-square" />
+  <img alt="NativeAOT" src="https://img.shields.io/badge/NativeAOT-19.79%20MB-d97706?style=flat-square" />
   <img alt="license" src="https://img.shields.io/badge/license-MIT-f0a24a?style=flat-square" />
 </p>
 
 > 🌐 **在线试玩（免安装，数据只在你的浏览器里处理）**：<https://mrsealhh.github.io/awa-lens/>
 > 📈 **在线直看趋势对比**：<https://mrsealhh.github.io/awa-lens/?sample=live&tab=trend&trendDays=1&light=1>
-> ⬇️ **Windows 便携版（NativeAOT 单文件，约 14.7 MB，免安装）**：<https://github.com/mrsealhh/awa-lens/releases/latest/download/AwaLens.exe>
-> 🏆 参赛作品 · **AwAUI 24 小时 AI 造物赛**（2026-12-23 ~ 12-24）· 当前 **v1.1.0**
+> ⬇️ **Windows 便携版（NativeAOT 单文件，约 19.8 MB，免安装）**：<https://github.com/mrsealhh/awa-lens/releases/latest/download/AwaLens.exe>
+> 🏆 参赛作品 · **AwAUI 24 小时 AI 造物赛**（2026-12-23 ~ 12-24）· 当前 **v1.2.0**
 
 ![AwaLens 桌面端 · 总览（数据体检报告）](docs/assets/screenshot-overview-light.png)
 
 ## 这是什么
 
-**AwaLens** 是一款本地优先、离线可用的 CSV / TSV 数据分析、透视与时间序列对比工具。把任意一份带表头的 CSV 粘贴或选择进来，它会立刻完成：
+**AwaLens** 是一款本地优先、离线可用的 CSV / TSV / Excel 数据分析、透视与时间序列对比工具。把任意一份带表头的 CSV、TSV、XLSX 或 XLS 粘贴 / 选择进来，它会立刻完成：
 
 1. **自动体检** —— 识别列类型（整数 / 小数 / 日期时间 / 布尔 / 文本）、缺失率、唯一值、Top 高频值、12 桶分布直方图、重复行，并给出 0–100 的数据质量分；
 2. **自动洞察** —— 用确定性规则引擎直接说出「华东贡献了 42% 的销售额」「3 月销售额较 2 月下降 25%」「单价有 12 个离群值」这类结论，而不是丢给你一张空表格；
@@ -35,7 +35,15 @@
 4. **趋势对比（v1.1 新增）** —— 选一列作为时间 X 轴、任意多个数值列作为 Y 轴画线；支持**归一化曲线看形态**、**桶内聚合**、**随缩放自动细化的 LOD 粒度（分钟 / 小时 / 天 / 周 / 月）**、**滚轮 / 放大缩小与左右平移按钮 / 快捷时间范围 / 双击重置** 的完整 ZOOM 体验；还能把**同一活动 / 节日的多个时段叠加对齐**（相对位置 / 同钟点·同历日 / 同月份），并用「**形态重合度 + Pearson 相关系数**」量化每对曲线是同频还是背离；
 5. **筛选、搜索与导出** —— 按列构建条件筛选（AND 组合），数据表支持排序、全列搜索与分页；筛选后的原始数据或透视结果可一键导出 CSV / JSON / TSV。
 
-它不是静态效果图，也不是 WebView 套壳：同一份 **纯 C# 共享 UI 核心** 同时驱动 **Windows 桌面端（NativeAOT 单文件）** 与 **浏览器端（WebAssembly）**，两边功能一致、界面一致。所有解析、统计、图表都在本地完成，**不联网、不上传、不依赖任何外部 API**。
+它不是静态效果图，也不是 WebView 套壳：同一份 **纯 C# 共享 UI 核心** 同时驱动 **Windows 桌面端（NativeAOT 单文件）** 与 **浏览器端（WebAssembly）**，两边功能一致、界面一致。所有解析、统计、图表都在本地完成，**不上传任何数据**；唯一的对外网络访问是 v1.2 的「检查更新 / 获取 GitHub 星标数」（可在「关于与更新」关闭自动检查，分析过程本身零网络请求）。
+
+### v1.2 重点更新（产品化冲刺）
+
+- **自动检测更新 + 更新中心**：启动约 3 秒后静默检查 GitHub Releases 最新版本（可在「关于与更新」关闭自动检查）；发现新版本时左下角版本号出现提示点并弹出轻提示。更新中心展示最新 Release 说明、GitHub 星标与项目链接；桌面发布版支持 **应用内下载 → SHA-256 校验 → 后台替换助手（等待退出 / 备份 / 替换 / 复验 / 失败回滚 / 重启）**，支持「跳过此版本 / 取消跳过」；浏览器端与开发构建自动引导前往 Release 页面。
+- **产品推广入口**：侧栏底部常驻「★ Star 支持」与在线版 / 项目主页入口；「关于与更新」弹窗展示 AwaLens 与 AwAUI 的 GitHub 星标数，并提供「Star 本项目 / 在线版 / AwAUI 框架」直达按钮。
+- **Excel 导入（XLSX / XLS）**：导入入口升级为统一文件导入，支持 `.csv / .tsv / .xlsx / .xls`。纯 C# 实现 OOXML 解析（共享字符串、内联字符串、公式缓存值、合并单元格、稀疏列、1900/1904 日期系统、内置与自定义日期样式、隐藏表与首可见表、非标准工作簿路径）与 OLE2/CFB + BIFF8 `.xls` 解析（SST + CONTINUE、RK/MULRK、FORMULA 缓存值、日期样式、加密 / BIFF5 友好提示）。**零新增第三方依赖**，NativeAOT 与 WASM 均可用。
+- **保存视图与数据入口优化**：任意页签均可通过顶栏书签按钮、侧栏「已保存视图 +」或空态提示保存当前视图；保存视图现在同时记录**趋势对比配置**（模式 / 时间列 / 指标 / 粒度 / 聚合 / 归一化 / 时段 / 对齐 / 缩放）；总览页新增「导入我的 CSV / Excel」主入口，导入弹窗明确列出 CSV / TSV / XLSX / XLS 与 Excel 首表规则。
+- **性能可见**：总览页展示「解析 xx ms」，透视与趋势页展示最近一次「计算 x ms」，导入 Toast 同步显示耗时；120,000 行 CSV 与 2,000 行 XLSX 性能均有自动化用例（XLSX 2,000 行 < 2 s 门禁）。
 
 ### v1.1 重点更新
 
@@ -50,7 +58,7 @@
 | 日常痛点 | AwaLens 的答案 |
 | --- | --- |
 | 打开几万行 CSV 要等 Excel 转圈；表格软件透视表门槛高 | 纯 C# 解析 + 线性扫描，12 万行 × 4 列解析约 0.5 s；透视是三个下拉框的事 |
-| 在线分析工具要求上传文件，业务数据不敢给 | 本地优先：桌面端离线可用，浏览器端只在内存中解析，全程零网络请求 |
+| 在线分析工具要求上传文件，业务数据不敢给 | 本地优先：桌面端离线可用，浏览器端只在内存中解析，分析过程零网络请求（仅检查更新时访问 GitHub API，可关闭） |
 | 拿到一份脏数据不知道从哪看起 | 体检报告：质量分、逐列画像直方图、缺失 / 重复 / 混合类型 / 离群值自动点名 |
 | 图表工具与表格工具来回倒腾 | 总览、数据表、透视分析、趋势对比同屏切换；筛选同时作用于表格、透视、趋势、图表与导出 |
 | 「去年大促和今年大促的每小时曲线像不像？哪个环节节奏不同？」 | 时段叠加 + 相对位置 / 同钟点对齐 + 归一化 + 重合度 / r 值；缩放后可逐分钟核对尖峰 |
@@ -90,7 +98,13 @@
 | --- | --- |
 | ![浏览器总览](docs/assets/screenshot-browser-overview.png) | ![浏览器透视](docs/assets/screenshot-browser-pivot.png) |
 
-> 浏览器端与桌面端共用 100% 相同的 `AwaLens` UI 项目与 `AwaLens.Core` 分析核心，仅宿主入口不同；字体子集（约 282 KB，920 字符）离线内置。
+> 浏览器端与桌面端共用 100% 相同的 `AwaLens` UI 项目与 `AwaLens.Core` 分析核心，仅宿主入口不同；字体子集（约 303 KB，992 字符）离线内置。
+
+### 产品化界面（v1.2）
+
+| 导入 CSV / Excel 弹窗（统一文件入口） | 关于与更新（GitHub Star 推广 / 自动检查更新 / 更新说明） |
+| --- | --- |
+| ![导入弹窗](docs/assets/screenshot-import-modal.png) | ![关于与更新](docs/assets/screenshot-update-center.png) |
 
 ## 桌面端中文渲染修复
 
@@ -100,16 +114,16 @@
 
 **修复**：
 1. `tools/subset_font.py` 现在同时生成两份子集：
-   - 浏览器端：仅界面文案 + 示例数据 + 常用符号（约 282 KB）；
+   - 浏览器端：仅界面文案 + 示例数据 + 常用符号（约 303 KB）；
    - 桌面端：额外并入 **GB2312 全部 6763 个汉字**（共 6966 字符 / 7391 字形 / 2.18 MB），用户导入的中文 CSV 数据也用同一字体渲染；缺字自动回退系统字体。
 2. 桌面入口以 `EmbeddedResource` 内嵌字体，并在 `AwAppBuilder` 启动时 `ConfigureFonts(fonts => fonts.Register(FontSource.FromMemory(...)))` 注册为 `Noto Sans SC`；CSS 字体栈首项即为 `"Noto Sans SC"`，Windows / macOS / Linux 桌面端都会优先命中。
 3. `Application.ConfigureMainWindow` 增加 `options.TextAntialiasing = TextAntialiasingMode.Auto`，让平台选择最清晰的字形抗锯齿策略（Windows 走 ClearType）。
 
-**验证**：Windows 11 @125% DPI 实测截图，桌面端 11–12px 辅助文字的字重、对比度、清晰度与浏览器端一致（上表全部桌面截图为修复后重新采集）；AOT 体积从 12.12 MB 增至 14.71 MB（+2.18 MB 字体 + 新功能代码）。其他平台说明：macOS / Linux 桌面宿主共用同一 `ConfigureFonts` 路径，理论上同样命中内嵌字体，但本次未在实机验证；浏览器端原本就使用同一份 Noto Sans SC Medium，无变化。
+**验证**：Windows 11 @125% DPI 实测截图，桌面端 11–12px 辅助文字的字重、对比度、清晰度与浏览器端一致（上表全部桌面截图为修复后重新采集）；AOT 体积从 12.12 MB → 14.71 MB（v1.1 加入字体）→ 19.79 MB（v1.2 加入 Excel 解析、更新与推广模块）。其他平台说明：macOS / Linux 桌面宿主共用同一 `ConfigureFonts` 路径，理论上同样命中内嵌字体，但本次未在实机验证；浏览器端原本就使用同一份 Noto Sans SC Medium，无变化。
 
 ## 功能一览
 
-- **导入**：内置 4 套示例数据（电商订单 / SaaS 订阅月报 / 城市气温 / 门店分钟级流水）；支持选择本地 CSV 文件或直接粘贴 CSV / TSV 文本；自动识别分隔符（`,` `Tab` `;` `|`）、BOM、双引号转义与字段内换行；列数不齐的行会被修复并计入解析提示；上限 **16 MB / 20 万行**，超出或空内容给出中文错误提示。
+- **导入**：内置 4 套示例数据（电商订单 / SaaS 订阅月报 / 城市气温 / 门店分钟级流水）；支持选择本地文件（**CSV / TSV / XLSX / XLS**，Excel 默认读取首个可见工作表并保留日期格式，加密 / BIFF5 等不支持的 XLS 给出中文提示）或直接粘贴 CSV / TSV 文本；自动识别分隔符（`,` `Tab` `;` `|`）、BOM、双引号转义与字段内换行；列数不齐的行会被修复并计入解析提示；上限 **16 MB / 20 万行**，超出或空内容给出中文错误提示。
 - **总览**：标题与数据集元信息、数据质量环形分（0–100 与「优秀 / 良好 / 一般 / 需清洗」）、自动洞察卡片（最多 5 条，含趋势、集中度、离群值、相关性、数据质量）、每列画像卡片（类型徽章、直方图、范围、统计、唯一值、缺失、质量标记），点列卡片上的筛选图标可直接跳到数据表并预选该列。
 - **数据表**：任意列升降序排序（数值按数值、日期按时间、缺失值永远置后）、全列关键字搜索、每页 50 行分页、等宽数字右对齐、缺失显示为 `—`。
 - **筛选**：列 + 运算符 + 值构建条件，运算符随列类型自适应；条件芯片可单个移除或全部清空；同时作用于数据表、透视表、趋势对比、图表与 CSV 导出。
@@ -154,7 +168,7 @@ cd awa-lens
 dotnet run --project src/AwaLens.Desktop/AwaLens.Desktop.csproj -c Release
 ```
 
-也可以直接下载发布版：[`AwaLens.exe`](https://github.com/mrsealhh/awa-lens/releases/latest/download/AwaLens.exe)（NativeAOT 单文件，约 14.7 MB，免安装）。运行后即可在左侧切换 4 个示例数据，或点击「导入数据」粘贴 / 选择自己的 CSV；顶部「趋势对比」页签体验多指标与时段叠加。
+也可以直接下载发布版：[`AwaLens.exe`](https://github.com/mrsealhh/awa-lens/releases/latest/download/AwaLens.exe)（NativeAOT 单文件，约 19.8 MB，免安装）。运行后即可在左侧切换 4 个示例数据，或点击「导入数据」/ 总览页「导入我的 CSV / Excel」选择 CSV、TSV、XLSX、XLS 文件或粘贴文本；顶部「趋势对比」页签体验多指标与时段叠加；左下角「v1.2.0」打开「关于与更新」（启动 3 秒后也会自动静默检查更新）。
 
 Debug 构建体验 DevTools：
 
@@ -183,7 +197,7 @@ python -m http.server 8765
 # 打开 http://127.0.0.1:8765/?sample=live&tab=trend&trendDays=1
 ```
 
-> 修改了界面文案后，先运行 `python tools/subset_font.py` 重新生成两份中文字体子集（浏览器端 + 桌面端 GB2312，约 4–8 秒）；`tools/subset_font.py --target desktop` 可只重建桌面字体。
+> 修改了界面文案后，先运行 `python tools/subset_font.py` 重新生成两份中文字体子集（浏览器端 + 桌面端 GB2312，约 4–8 秒）；`tools/subset_font.py --target desktop` 可只重建桌面字体。Excel 回归夹具由 `python tools/gen_workbook_fixtures.py` 生成（`tests/AwaLens.CoreTests/Fixtures/`）。
 
 ### 3. 测试
 
@@ -192,8 +206,8 @@ dotnet test tests/AwaLens.CoreTests/AwaLens.CoreTests.csproj -c Release
 dotnet test tests/AwaLens.Tests/AwaLens.Tests.csproj -c Release
 ```
 
-- **Core 测试 268 通过**：CSV 解析（引号 / 嵌入换行 / BOM / 分隔符识别 / 异常行修复 / 16 MB·20 万行上限）、类型推断（含分钟 / 秒 / 毫秒 / 中文日期时间）、列画像、质量分、洞察规则、过滤、透视、CSV/JSON 导出、示例数据、建议列；新增 **时间序列 74 项**：归一化 / Pearson / 重合度、`TimeSeriesSource` 二分窗口分桶、Auto 粒度与 LOD 细化、5 种聚合、空桶语义、周 / 月桶对齐、时段叠加（相对位置 / 同钟点 / 同历日 / 同月份 / 回退告警）、live 示例，以及 12 万行 × 4 列性能用例（实测 610 ms）。
-- **无头 UI 测试 23 通过**（`AwAUI.Headless` + xUnit）：原有 16 条覆盖首屏、Tab、搜索/排序/分页、筛选草稿与芯片、透视配置与图表、已保存视图、导入报错、主题与 Toast、四条 `InputManager.DispatchClick` 点击链路；新增 7 条趋势测试覆盖：趋势页渲染与重合度卡片、live 3 天全览按小时→近 1 天自动细化到分钟、归一化与指标增删、时段叠加默认两段 / 同钟点 24 槽 / 增删时段 / 非法时段空态、时段边界编辑与筛选联动、无日期列空态、真实点击趋势页签 / 快捷范围 / 归一化 / 模式切换。
+- **Core 测试 320 通过**：CSV 解析、类型推断、列画像、质量分、洞察、过滤、透视、导出、示例数据、时间序列 74 项、性能（12 万行 × 4 列 ≈ 610 ms）；v1.2 新增 **Excel 导入 52 项**（含 21 份真实 `.xlsx / .xls` 夹具）：格式识别（含改扩展名）、CSV/TSV 解码、XLSX 类型 / 共享与内联字符串 / 公式缓存 / 稀疏列 / 合并单元格 / 自定义日期样式 / 1900 与 1904 日期系统 / 多表与隐藏表 / 非标准工作簿路径 / 空表 · 损坏 · 缺 workbook 错误、XLS CFB + BIFF8（mini-stream、SST + CONTINUE 长字符串、RK/MULRK、FORMULA 数值/字符串/布尔缓存、日期格式、多表与隐藏表、BIFF5/加密友好提示）、端到端质量分与 2,000 行 XLSX 性能门禁。
+- **无头 UI 测试 84 通过**（`AwAUI.Headless` + xUnit）：原有 16 条基础交互 + 7 条趋势对比 + 9 条产品化（性能展示、`ImportBytes` CSV / 真实 XLSX 解析、含趋势配置的保存视图、顶栏 / 侧栏保存入口、导入弹窗格式文案、关于与更新弹窗、GitHub 假数据检查 / 跳过 / 取消跳过）+ **52 条更新服务测试**（SemVer 比较、跳过版本、自动检查、API 403/500/坏 JSON、HTTPS 与域名校验、大小上限、digest 与 SHA256SUMS 校验、下载进度、安装成功 / 失败、推广星标解析与缓存、异常不抛出）。
 
 ### 4. 目录结构
 
@@ -201,17 +215,20 @@ dotnet test tests/AwaLens.Tests/AwaLens.Tests.csproj -c Release
 awa-lens/
 ├─ src/
 │  ├─ AwaLens.Core/             纯 C# 分析核心（零 UI 依赖，NativeAOT / WASM 兼容）
-│  │  ├─ Contracts.cs / TimeSeriesContracts.cs   数据集、画像、透视与趋势对比公共契约
+│  │  ├─ Contracts.cs / TimeSeriesContracts.cs / LensWorkbook.cs  公共契约
 │  │  ├─ Internal/              CsvParser、DatasetBuilder、InsightsBuilder、QueryImpl、
-│  │  │                         SampleCatalog、TimeSeriesImpl、TimeSeriesMathImpl、CellParsers ...
+│  │  │                         SampleCatalog、TimeSeriesImpl、TimeSeriesMathImpl、CellParsers、
+│  │  │                         WorkbookXlsx、WorkbookCfb、WorkbookXls* ...
 │  │  └─ SampleData/            orders / saas / weather / live 四份内嵌 CSV
 │  ├─ AwaLens/                  共享 UI（.awaui）：App、Pages/MainPage、Pages/MainView、
-│  │                            Components/FilterBar、Components/AppIcon、LensStore(.Trend)、Styles/app.css
-│  ├─ AwaLens.Desktop/          桌面宿主（WinExe，支持 NativeAOT；Assets/NotoSansSC-Medium.ttf 内嵌字体）
+│  │  │                         Components/FilterBar、Components/AppIcon、LensStore(.Trend)、Styles/app.css、
+│  │  │                         UpdateHost + Updates/（UpdateService、状态模型、安装器接口）
+│  ├─ AwaLens.Desktop/          桌面宿主（WinExe，支持 NativeAOT；Assets/NotoSansSC-Medium.ttf 内嵌字体；
+│  │                            Updates/DesktopUpdateInstaller.cs PowerShell 替换助手）
 │  └─ AwaLens.Browser/          WebAssembly 宿主（AwAUI.Browser.App + wwwroot 启动页 / 字体子集）
 ├─ tests/
-│  ├─ AwaLens.CoreTests/        268 条核心单元 / 性能测试（含 TimeSeriesTests.cs）
-│  └─ AwaLens.Tests/            23 条无头 UI / 点击测试（MainViewTests.cs、TrendTests.cs）
+│  ├─ AwaLens.CoreTests/        320 条核心单元 / 性能测试（TimeSeriesTests、Workbook*Tests、Fixtures/）
+│  └─ AwaLens.Tests/            84 条无头 UI / 更新服务测试（MainViewTests、TrendTests、ProductTests、UpdateServiceTests）
 ├─ tools/                       make_icon.py、subset_font.py（双端字体）、gen_samples.py、screenshot-desktop.ps1
 ├─ scripts/                     deploy-browser.ps1、release-desktop.ps1
 ├─ docs/assets/                 README 截图与图标
@@ -254,7 +271,8 @@ awa-lens/
 - **单一事实来源**：筛选后的行、透视矩阵、分页切片、趋势快照与图表系列都由 `LensStore` 状态与方法计算；`MainView` 只做声明式渲染。
 - **趋势引擎**：`TimeSeriesSource.TryBuild` 一次解析时间列与数值列并排序存为平行数组；`Query` 二分定位窗口 → 选粒度（Auto 从最小时间步推导最细粒度，再按桶数上限自动粗化）→ 连续桶聚合；`ComparePeriods` 用同一套分桶对每个时段做相对位置或按自然相位（时 / 月-日 / 月）重分桶；所有重合度基于去量纲形态，量纲不同的指标也能比较。
 - **响应式要点**：`.awaui` 组件内 `[State]` 字段通过生成属性驱动重绘（注意使用生成的 PascalCase 属性而不是下划线字段）；跨多次写入用 `Reactive.Batch` 合并；循环渲染统一稳定 `@key`；图表数据按视窗切片，避免整表重建。
-- **NativeAOT / WASM 友好**：核心不使用反射 / 动态类型 / JSON 序列化器（导出 JSON 为手写格式化），UI 无运行时 XAML 解析；桌面端最终单文件 **14.71 MB**（含 2.18 MB 字体）。
+- **NativeAOT / WASM 友好**：核心不使用反射 / 动态类型 / JSON 序列化器（导出 JSON 为手写格式化），UI 无运行时 XAML 解析；Excel 解析、时间序列、更新状态机全部纯 BCL 实现；桌面端最终单文件 **19.79 MB**（含 2.18 MB 字体 + 工作簿 / 更新模块）。
+- **更新链路**：`Updates/UpdateService.cs`（共享状态机：检查 / 跳过 / 下载 / 校验 / 安装）+ `IUpdateInstaller` 平台接口；桌面端 `DesktopUpdateInstaller` 生成纯 ASCII PowerShell 替换助手；浏览器端 `null` 安装器只做检查与引导。更新检查直连 GitHub API，未配置 `UpdateHost` 的 Headless 测试不发起任何网络请求。
 - **零网络**：应用不包含任何 HTTP 调用；浏览器端字体、图标、脚本全部本地打包。
 
 ### AwAUI 特性运用
@@ -263,7 +281,7 @@ awa-lens/
 - **`AwAUI.Tailwind` + CSS 变量主题**：`Styles/app.css` 以 `@import "tailwindcss"` 与 `@theme inline` 接入，自定义设计系统与响应式规则；深浅主题通过根节点 CSS 变量整组切换。
 - **字体 API**：`AwAppBuilder.ConfigureFonts(fonts => fonts.Register(FontSource.FromMemory(...)))`（桌面）+ 浏览器 `UseFallbackFont`，双端统一字体；`TextAntialiasingMode.Auto`。
 - **跨平台双端**：`AwAUI.Desktop.App` 与 `AwAUI.Browser.App` 分别作为宿主，共享同一个 `AwaLens` UI 项目与 `AwaLens.Core`；两端均已在实机 / 在线版截图验证。
-- **`AwAUI.Headless`**：23 条 UI 测试真实挂载组件树，通过 `InputManager.DispatchClick` 触发点击并断言可见文本与状态。
+- **`AwAUI.Headless`**：84 条 UI / 更新服务测试真实挂载组件树，通过 `InputManager.DispatchClick` 触发点击并断言可见文本与状态；更新服务通过假 `HttpMessageHandler` 与假安装器完成全链路测试。
 - **`AwAUI.DevTools`**：仅 Debug 构建引用，`F12` 拾取、`Ctrl+Shift+I` 面板调试；Release / NativeAOT 自动裁剪，不增加发布体积。
 - **`Platform` 统一平台服务**：`Platform.Files`（打开 / 保存对话框、`PickerStatus` 分支 + 剪贴板回退）、`Platform.Clipboard`、`Platform.Preferences`（主题 / 上次数据集 / 已保存视图）。
 - **事件细节**：趋势图滚轮缩放调用 `WheelEvent.PreventDefault()` 避免页面被一起滚走；双击重置通过 `@ondblclick`；平移使用工具条按钮调用 `TrendPanLeft / TrendPanRight`。
@@ -273,13 +291,13 @@ awa-lens/
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build src/AwaLens/AwaLens.csproj -c Release` | 0 警告 0 错误 |
-| `dotnet test tests/AwaLens.CoreTests -c Release` | **268 / 268** 通过 |
-| `dotnet test tests/AwaLens.Tests -c Release` | **23 / 23** 通过（含 5 条真实点击链路：导入、导出菜单、透视下拉、保存视图、趋势页签 / 快捷范围 / 归一化 / 模式） |
+| `dotnet test tests/AwaLens.CoreTests -c Release` | **320 / 320** 通过（+52 Excel 导入） |
+| `dotnet test tests/AwaLens.Tests -c Release` | **84 / 84** 通过（主界面 / 趋势 / 产品化 / 更新服务 52 项） |
 | 12 万行 × 4 列性能用例 | Parse 486 ms + TryBuild 113 ms + Auto Query 7 ms + ComparePeriods 3 ms ≈ **610 ms** |
 | live 示例加载 | 约 51 ms（4,320 行分钟级） |
-| NativeAOT 发布 | `AwaLens.exe` **14.71 MB**（15,424,512 bytes）单文件；Windows 11 实机启动与截图验证通过 |
+| NativeAOT 发布 | `AwaLens.exe` **19.79 MB**（20,755,456 bytes）单文件；Windows 11 实机启动、导入弹窗、关于与更新弹窗与截图验证通过 |
 | 浏览器端 | GitHub Pages 在线版经 Headless Chrome 1440×1040 验证：总览 / 透视 / 趋势（`?tab=trend&trendDays=1`）URL 直达；字体与桌面端同样清晰 |
-| 真实窗口交互 | 桌面端实机点击验证：4 页签切换、透视下拉、保存视图 / 导入弹窗、示例切换、主题切换、趋势页「近 1 天」快捷缩放（小时→分钟细化）、滚轮缩放且页面不跟随滚动 |
+| 真实窗口交互 | 桌面端实机点击验证：4 页签切换、透视下拉、保存视图 / 导入弹窗、示例切换、主题切换、趋势页「近 1 天」快捷缩放（小时→分钟细化）、滚轮缩放且页面不跟随滚动、**关于与更新**自动检查 GitHub Release 成功（展示最新 Release 说明与 AwaLens / AwAUI 星标数） |
 
 ## 已知限制
 
@@ -289,13 +307,15 @@ awa-lens/
 - 自定义导入的数据只保留在当前会话内存中，不写入磁盘（隐私与体积考虑）；持久化的是主题、上次示例数据集与已保存视图配置。
 - 浏览器端保存文件依赖浏览器下载；若平台不支持保存对话框会自动复制到剪贴板。
 - 本次仅在 Windows 11 x64 实机与 Chrome 内核浏览器验证；macOS / Linux 桌面端与移动端宿主未实机验证。
+- **Excel 导入**：XLSX 支持首个可见工作表（也支持 `sheetName` 选择）；公式只读取缓存值、不重新计算；不解析 .xlsb / 加密工作簿 / 图表工作表；日期列依赖单元格日期样式；XLS 仅支持 BIFF8（BIFF5 及更早版本会提示另存为 XLSX）；单元格总数上限 30 万、单条目解压上限 64 MB（防 Zip 炸弹）。
+- **自动更新**：仅桌面发布版支持应用内替换（依赖 Windows PowerShell 5.1 替换助手；开发构建与浏览器端只引导前往 Release 页面）；未登录 GitHub API 时限额 60 次/小时（超限会提示「API 访问受限」，稍后再试）；不后台常驻、不静默安装；跳过版本与自动检查开关保存在本机 Preferences。
 - Toast 轻提示需手动点击关闭（下一次提示会替换它）。
 
 ## AI 工具声明
 
 按比赛规则如实说明：
 
-- **AI 编程工具**：OpenCode 智能体环境 + **DeepSeek V4.1 Flash** 模型，使用多个并行子智能体完成：核心分析引擎与单元测试、时间序列引擎 / 第 4 个示例 / 性能用例、浏览器宿主 / 图标脚本 / 部署脚本；主智能体负责共享 UI、状态仓库、样式、趋势页交互、字体修复联调与截屏验收。
+- **AI 编程工具**：OpenCode 智能体环境 + **DeepSeek V4.1 Flash** 模型，使用多个并行子智能体完成：核心分析引擎与单元测试、时间序列引擎 / 第 4 个示例 / 性能用例、浏览器宿主 / 图标脚本 / 部署脚本，以及 v1.2 的 **XLSX/XLS 解析引擎与夹具**、**自动更新 / 安装助手 / 推广服务与 52 项测试**；主智能体负责共享 UI、状态仓库、样式、趋势页交互、字体修复、更新中心 / Excel 导入 / 保存视图入口整合与截屏验收。
 - **AI 参与内容**：代码实现、测试用例、示例 CSV 的脚本生成、图标 / 字体子集 / 启动页素材、README 与文案润色。
 - **人工负责**：选题与产品定位、客户反馈拆解（字体清晰度、多列 Y 轴重合度、ZOOM 细化、多时段节日对比）、功能边界取舍、美术方向（Ledger / Night Ledger）、真实窗口与在线版验收、最终发布与投稿。
 - **素材来源**：全部代码为本项目期间新写；图标与截图由本项目脚本生成；示例数据由 `tools/gen_samples.py` 自生成；未使用任何第三方受版权保护的图片 / 音频 / 数据集。
@@ -305,7 +325,7 @@ awa-lens/
 | 组件 | 版本 / 来源 | 许可 | 用途 |
 | --- | --- | --- | --- |
 | AwAUI 官方包（`AwAUI`、`AwAUI.Markup`、`AwAUI.Shadcn`、`AwAUI.Tailwind`、`AwAUI.Charts`、`AwAUI.Icons.Lucide`、`AwAUI.Desktop.App`、`AwAUI.Browser.App`、`AwAUI.DevTools`、`AwAUI.Headless` 等） | 0.3.8 · <https://github.com/AwAUI/AwAUI> | 遵循 AwAUI 官方仓库许可 | 跨平台原生 UI、布局、图表、双端宿主、字体注册、DevTools、无头测试 |
-| Noto Sans SC（浏览器子集约 282 KB / 桌面内嵌 GB2312 子集 2.18 MB） | Google / Adobe · 由系统 `NotoSansSC-VF.ttf` 经 `tools/subset_font.py` 实例化 wght=500 并裁剪 | SIL Open Font License 1.1（全文见 `src/AwaLens.Browser/wwwroot/fonts/OFL.txt`） | 双端中文界面与数据列渲染 |
+| Noto Sans SC（浏览器子集约 303 KB / 桌面内嵌 GB2312 子集 2.18 MB） | Google / Adobe · 由系统 `NotoSansSC-VF.ttf` 经 `tools/subset_font.py` 实例化 wght=500 并裁剪 | SIL Open Font License 1.1（全文见 `src/AwaLens.Browser/wwwroot/fonts/OFL.txt`） | 双端中文界面与数据列渲染 |
 | Lucide 图标风格参考 | <https://lucide.dev> · ISC | ISC | `AppIcon.awaui` 中手写 SVG 路径的造型参考 |
 | xUnit / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk | NuGet | Apache-2.0 / MIT | 单元测试与无头 UI 测试（仅开发期） |
 

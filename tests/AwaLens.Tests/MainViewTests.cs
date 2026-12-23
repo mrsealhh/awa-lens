@@ -178,8 +178,8 @@ public sealed class MainViewTests
         ClickElement(root, button!);
 
         string text = root.RootElement.TextContent;
-        Assert.Contains("导入 CSV 数据", text);
-        Assert.Contains("选择 CSV 文件", text);
+        Assert.Contains("导入 CSV / Excel 数据", text);
+        Assert.Contains("选择文件（CSV / Excel）", text);
         Assert.Contains("开始分析", text);
 
         // 空文本提交会显示友好错误，而不是崩溃
@@ -198,7 +198,7 @@ public sealed class MainViewTests
         var cancelButton = cancel.FirstOrDefault(b => b.TextContent.Contains("取消"));
         Assert.NotNull(cancelButton);
         ClickElement(root, cancelButton!);
-        Assert.DoesNotContain("导入 CSV 数据", root.RootElement.TextContent);
+        Assert.DoesNotContain("导入 CSV / Excel 数据", root.RootElement.TextContent);
     }
 
     [Fact]

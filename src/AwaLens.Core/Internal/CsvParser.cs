@@ -21,7 +21,12 @@ internal static class CsvParser
     {
         char delimiter = DetectDelimiter(text);
         var records = Tokenize(text, delimiter);
+        return ParseRecords(records, maxRows);
+    }
 
+    /// <summary>把已解析的原始记录（工作簿网格 / CSV 记录）按统一规则生成表头与数据行。</summary>
+    public static ParsedTable ParseRecords(IReadOnlyList<string[]> records, int maxRows)
+    {
         int headerIndex = -1;
         for (int i = 0; i < records.Count; i++)
         {

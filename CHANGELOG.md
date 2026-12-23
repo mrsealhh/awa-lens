@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.2.0 — 2026-12-23
+
+产品化冲刺：自动更新与项目推广、Excel 导入、保存视图 / 数据入口优化与性能可见（在 v1.1.0 基础上同日发布）。
+
+### 新增 · 自动检测更新与「关于与更新」
+
+- 启动约 3 秒后静默检查 GitHub Releases 最新版本（`https://api.github.com/repos/mrsealhh/awa-lens/releases/latest`）；发现新版本时侧栏版本号出现提示点、弹出轻提示；可在「关于与更新」中关闭自动检查。
+- 「关于与更新」弹窗：当前版本、更新状态（空闲 / 检查中 / 已是最新 / 可更新 / 下载中 / 校验中 / 待安装 / 失败）、最新 Release 标题 / 版本 / 日期 / 说明摘录 / 安装包大小与校验信息、「检查更新」「下载并验证更新」「跳过此版本 / 取消跳过」「安装并重启」「前往 Release」。
+- 桌面发布版更新链路：`UpdateService` 共享状态机 + `IUpdateInstaller` 平台接口；`DesktopUpdateInstaller` 生成纯 ASCII PowerShell 5.1 替换助手（等待旧进程退出 → 备份 → 替换 → SHA-256 复验 → 启动新版本 → 2.5 秒内异常退出自动回滚旧版本；日志写入 `%LocalAppData%\AwaLens\updates\update.log`）。
+- 下载校验：仅允许 HTTPS 的 `github.com` / `*.githubusercontent.com` 资源，单包上限 120 MB；优先使用 Release 资产 `digest`，缺失时回退下载 `SHA256SUMS.txt`；流式下载进度 + 大小与 SHA-256 双重校验，不匹配自动删除临时文件并提示。
+- 跳过版本（`awalens.update.skip.v1`）、自动检查开关、上次检查时间持久化到本机 Preferences；所有网络 / 解析失败转为友好中文状态，不抛出、不阻塞界面。开发构建与浏览器端不提供自替换，只引导前往 Release 页面。
+- 项目推广入口：侧栏底部常驻「★ Star 支持」（AwaLens 星标数 + 在线版链接）与版本按钮；「关于与更新」展示 AwaLens / AwAUI 星标数（缓存 10 分钟）及「Star 本项目 / 在线版 / AwAUI 框架」按钮。浏览器端与桌面端共用同一套 `UpdateService`，仅在宿主 `Program.cs` 注入安装器。
+
+### 新增 · Excel 导入（XLSX / XLS）
+
+- 统一导入入口：`LensStore.ImportBytes(bytes, fileName, name)` → `LensWorkbook.DetectFormat / ListSheets / Parse`，支持 `.csv / .tsv / .xlsx / .xls`；保持 16 MB / 20 万行上限，空文件 / 超大 / 损坏 / 加密 / 旧版 BIFF5 均给出中文错误且不替换当前数据。
+- XLSX：纯 C# `ZipArchive` + `XmlReader`/`XDocument`（禁用 DTD、空 `XmlResolver`）；支持共享字符串（富文本合并、忽略拼音 `rPh`）、内联字符串、公式缓存值、布尔 / 错误单元格、稀疏行列、合并单元格取左上角、1900 与 1904 日期系统、内置与自定义日期样式、隐藏 / 很深隐藏工作表（默认读取首个可见表，`activeTab` 标记当前表）、`_rels/.rels` 非标准工作簿路径；单条目解压上限 64 MB、单元格上限 30 万。
+- XLS：纯 C# OLE2/CFB（512 / 4096 扇区、DIFAT/FAT 链、目录、mini-stream / miniFAT） + BIFF8 解析：SST + CONTINUE（跨记录长字符串）、FORMAT / XF 自定义日期格式、DATEMODE 1904、多表与隐藏表、LABELSST / LABEL / RSTRING / NUMBER / RK / MULRK / FORMULA 缓存值（数值 / 字符串 / 布尔）/ BOOLERR。
+- **零新增第三方依赖**，NativeAOT 与 WASM 均可用；XLSX/XLS 复用 CSV 的类型推断、列画像、质量分与洞察管线，徽标显示 `Excel`。
+- 导入弹窗升级：明确列出 CSV / TSV / XLSX / XLS、Excel 默认首表与日期保留规则；总览页空态与主视觉新增「导入我的 CSV / Excel」按钮；桌面选择器与浏览器上传共用同一路径。
+
+### 增强 · 保存视图与数据入口
+
+- 任意页签均可保存当前视图：顶栏新增书签按钮、侧栏「已保存视图 +」、空态提示均可打开保存弹窗；总览页保存时记录页签、筛选、透视配置或趋势配置。
+- 保存视图新增第 12 个编码字段 `trendField`：记录趋势对比的**模式（多指标 / 时段叠加）、时间列、数值列、粒度、聚合、归一化、时段（起止 + 单独/全部）、对齐方式、缩放视窗与快捷天数**；应用视图时完整恢复趋势页状态。兼容旧的 11 字段视图编码。
+- 保存弹窗显示「页签」标签与自动生成名称，并在保存前展示将记录的配置摘要。
+
+### 增强 · 性能可见
+
+- `LensStore` 新增 `ParsePerf / PivotPerf / TrendPerf`（`Stopwatch` 实测）：总览页事实条显示「解析 xx ms」，透视备注与趋势快捷行显示最近一次「计算 x ms」，导入 Toast 同步显示解析耗时。
+
+### 质量
+
+- Core 测试 **320 / 320** 通过（+52：Workbook*Tests，含 21 份真实 `.xlsx / .xls` 夹具、损坏 / 加密 / BIFF5 / 非标准路径 / 日期系统 / 2,000 行 XLSX 性能门禁）。
+- 无头 UI / 更新服务测试 **84 / 84** 通过（+61：ProductTests 9 条 + UpdateServiceTests 52 条，全部使用假 `HttpMessageHandler` 与假安装器，零真实网络 / 进程）。
+- NativeAOT `AwaLens.exe` **19.79 MB**（20,755,456 bytes，SHA-256 `f165598cc68a7bd72f5203b350285775efafa413d2f79ef604e1b94708836372`）；GitHub Pages 在线版已部署 v1.2.0（浏览器字体子集更新为 992 字符 / 302.7 KB）。
+
 ## v1.1.0 — 2026-12-23
 
 客户反馈驱动的功能与体验迭代（在 v1.0.0 基础上同日发布）。

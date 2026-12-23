@@ -7,10 +7,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Product>AwaLens</Product>
     <AssemblyTitle>AwaLens · 数据透视镜</AssemblyTitle>
-  </PropertyGroup>
+    </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\NotoSansSC-Medium.ttf" LogicalName="AwaLens.Desktop.Assets.NotoSansSC-Medium.ttf" />

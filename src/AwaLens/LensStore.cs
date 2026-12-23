@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -24,7 +25,22 @@ public enum ChartKind
     Pie,
 }
 
-/// <summary>已保存的透视视图（持久化到 Platform.Preferences）。</summary>
+/// <summary>保存视图时一并记录的趋势对比配置。</summary>
+public sealed record TrendSavedConfig(
+    TrendKind Mode,
+    string TimeColumn,
+    IReadOnlyList<string> ValueColumns,
+    TimeGrain Grain,
+    MeasureAggregate Aggregate,
+    SeriesNormalize Normalize,
+    string PeriodMeasure,
+    PeriodAlignMode Align,
+    IReadOnlyList<PeriodText> Periods,
+    double ViewStart,
+    double ViewEnd,
+    int QuickDays);
+
+/// <summary>已保存的视图（页签 / 筛选 / 透视配置 / 趋势配置，持久化到 Platform.Preferences）。</summary>
 public sealed record SavedView(
     string Name,
     string DatasetId,
@@ -36,7 +52,8 @@ public sealed record SavedView(
     MeasureAggregate Aggregate,
     DateGrain RowGrain,
     DateGrain ColumnGrain,
-    IReadOnlyList<FilterCondition> Filters);
+    IReadOnlyList<FilterCondition> Filters,
+    TrendSavedConfig? Trend = null);
 
 /// <summary>数据表当前页快照。</summary>
 public sealed record TablePage(
@@ -59,8 +76,20 @@ public sealed partial class LensStore : IDisposable
     const string PrefViews = "awalens.views.v1";
 
     public const int TablePageSize = 50;
+    public const string AppVersion = "1.2.0";
+
+    /// <summary>最近一次导入（文本或 Excel）的解析耗时展示，如「解析 37 ms」。</summary>
+    public State<string> ParsePerf { get; } = new(string.Empty);
+    /// <summary>最近一次透视计算的耗时展示，如「计算 2.3 ms」。</summary>
+    public State<string> PivotPerf { get; } = new(string.Empty);
+    /// <summary>最近一次趋势快照计算的耗时展示，如「计算 4.1 ms」。</summary>
+    public State<string> TrendPerf { get; } = new(string.Empty);
 
     PreferencesStore? _prefs;
+
+    public static string FormatMs(double ms) => ms < 10d
+        ? ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms"
+        : ms.ToString("0", CultureInfo.InvariantCulture) + " ms";
 
     public State<LensDataset> Data { get; }
     public State<LensTab> Tab { get; } = new(LensTab.Overview);
@@ -86,7 +115,11 @@ public sealed partial class LensStore : IDisposable
 
     public LensStore()
     {
-        Data = new(LensCatalog.LoadSample(LensCatalog.OrdersId));
+        var sw = Stopwatch.StartNew();
+        var initial = LensCatalog.LoadSample(LensCatalog.OrdersId);
+        sw.Stop();
+        Data = new(initial);
+        ParsePerf.Value = "解析 " + FormatMs(sw.Elapsed.TotalMilliseconds);
         PivotConfig = new(DefaultPivotFor(Data.Value));
         RefreshPivotCore(Data.Value);
         InitTrendFor(Data.Value);
@@ -309,18 +342,84 @@ public sealed partial class LensStore : IDisposable
         }
     }
 
-    public bool ImportCsv(string text, string name)
+    static string NormalizeDatasetName(string? name)
     {
         string cleanName = string.IsNullOrWhiteSpace(name) ? "我的数据" : name.Trim();
-        if (cleanName.Length > 28) cleanName = cleanName[..28];
+        return cleanName.Length > 28 ? cleanName[..28] : cleanName;
+    }
+
+    public bool ImportCsv(string text, string name)
+    {
+        string cleanName = NormalizeDatasetName(name);
         try
         {
+            var sw = Stopwatch.StartNew();
             var d = LensCsv.Parse(text, cleanName, "粘贴导入");
+            sw.Stop();
             ImportError.Value = null;
             ImportText.Value = string.Empty;
             ApplyDataset(d, isSample: false);
-            ShowToast($"已解析「{d.Name}」· {d.RowCount} 行 × {d.ColumnCount} 列");
+            ParsePerf.Value = "解析 " + FormatMs(sw.Elapsed.TotalMilliseconds);
+            ShowToast($"已解析「{d.Name}」· {d.RowCount} 行 × {d.ColumnCount} 列 · {FormatMs(sw.Elapsed.TotalMilliseconds)}");
             return true;
+        }
+        catch (CsvImportException ex)
+        {
+            ImportError.Value = ex.Message;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ImportError.Value = "解析失败：" + ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 统一文件导入入口（CSV / TSV / XLSX / XLS，按字节魔数识别）：
+    /// 校验大小上限后交给 LensWorkbook 解析，替换当前数据集并记录解析耗时。
+    /// </summary>
+    public bool ImportBytes(byte[] bytes, string fileName, string name)
+    {
+        string cleanName = NormalizeDatasetName(name);
+        string fileLabel = string.IsNullOrWhiteSpace(fileName) ? "上传文件" : fileName.Trim();
+        try
+        {
+            if (bytes is null || bytes.Length == 0)
+            {
+                ImportError.Value = "文件内容为空，没有可解析的数据。";
+                return false;
+            }
+            if (bytes.Length > LensWorkbook.MaxBytes)
+            {
+                ImportError.Value = $"文件超过 {LensWorkbook.MaxBytes / 1024 / 1024} MB 上限，请先在表格软件中拆分后再导入。";
+                return false;
+            }
+
+            var sw = Stopwatch.StartNew();
+            WorkbookFormat fmt = LensWorkbook.DetectFormat(bytes, fileLabel);
+            string sourceLabel = fmt is WorkbookFormat.Xlsx or WorkbookFormat.Xls ? "Excel 导入" : "文件导入";
+            var d = LensWorkbook.Parse(bytes, fileLabel, cleanName, sourceLabel);
+            sw.Stop();
+
+            ImportError.Value = null;
+            ImportText.Value = string.Empty;
+            ApplyDataset(d, isSample: false);
+            ParsePerf.Value = "解析 " + FormatMs(sw.Elapsed.TotalMilliseconds);
+            string kindLabel = fmt switch
+            {
+                WorkbookFormat.Xlsx => "XLSX",
+                WorkbookFormat.Xls => "XLS",
+                WorkbookFormat.Tsv => "TSV",
+                _ => "CSV",
+            };
+            ShowToast($"已导入 {kindLabel}「{d.Name}」· {d.RowCount} 行 × {d.ColumnCount} 列 · {FormatMs(sw.Elapsed.TotalMilliseconds)}");
+            return true;
+        }
+        catch (WorkbookImportException ex)
+        {
+            ImportError.Value = ex.Message;
+            return false;
         }
         catch (CsvImportException ex)
         {
@@ -481,9 +580,12 @@ public sealed partial class LensStore : IDisposable
     void RefreshPivotCore(LensDataset d)
     {
         var cfg = PivotConfig.Value;
+        var sw = Stopwatch.StartNew();
         try
         {
             PivotData.Value = LensQuery.Pivot(d, Filters.Value, cfg);
+            sw.Stop();
+            PivotPerf.Value = "计算 " + FormatMs(sw.Elapsed.TotalMilliseconds);
         }
         catch
         {
@@ -492,11 +594,15 @@ public sealed partial class LensStore : IDisposable
                 var fallback = DefaultPivotFor(d);
                 PivotConfig.Value = fallback;
                 Chart.Value = RecommendChart(d, fallback);
+                sw.Restart();
                 PivotData.Value = LensQuery.Pivot(d, Filters.Value, fallback);
+                sw.Stop();
+                PivotPerf.Value = "计算 " + FormatMs(sw.Elapsed.TotalMilliseconds);
             }
             catch
             {
                 PivotData.Value = new PivotResult { Config = cfg };
+                PivotPerf.Value = string.Empty;
             }
         }
     }
@@ -925,8 +1031,13 @@ public sealed partial class LensStore : IDisposable
         string clean = string.IsNullOrWhiteSpace(name) ? $"视图 {SavedViews.Value.Count + 1}" : name.Trim();
         if (clean.Length > 24) clean = clean[..24];
 
+        var trend = new TrendSavedConfig(
+            TrendMode.Value, TrendTimeColumn.Value, TrendValueColumns.Value.ToArray(), TrendGrain.Value, TrendAggregate.Value,
+            TrendNormalize.Value, PeriodMeasure.Value, TrendAlign.Value, TrendPeriods.Value.ToArray(),
+            TrendViewStart.Value, TrendViewEnd.Value, TrendQuickDays.Value);
+
         var view = new SavedView(clean, d.Id, Tab.Value, Chart.Value, cfg.RowColumn, cfg.ColumnColumn, cfg.MeasureColumn,
-            cfg.Aggregate, cfg.RowGrain, cfg.ColumnGrain, Filters.Value.ToArray());
+            cfg.Aggregate, cfg.RowGrain, cfg.ColumnGrain, Filters.Value.ToArray(), trend);
 
         var list = SavedViews.Value.Where(v => !(v.Name == clean && v.DatasetId == d.Id)).ToList();
         list.Insert(0, view);
@@ -951,6 +1062,7 @@ public sealed partial class LensStore : IDisposable
                     SortDesc.Value = true;
                     PageIndex.Value = 0;
                     ResetPivotFor(fresh);
+                    ResetTrendFor(fresh);
                 });
             }
 
@@ -974,6 +1086,10 @@ public sealed partial class LensStore : IDisposable
                 PageIndex.Value = 0;
                 Tab.Value = view.Tab;
                 RefreshPivotCore(d);
+                if (view.Trend is { } savedTrend && d.Id == view.DatasetId && TryApplyTrendConfig(d, savedTrend))
+                {
+                    RefreshTrend();
+                }
             });
             ShowToast($"已应用视图「{view.Name}」");
         }
@@ -981,6 +1097,50 @@ public sealed partial class LensStore : IDisposable
         {
             ShowToast("应用视图失败");
         }
+    }
+
+    bool TryApplyTrendConfig(LensDataset d, TrendSavedConfig ts)
+    {
+        if (!ValidColumn(d, ts.TimeColumn) || KindOf(ts.TimeColumn) != ColumnKind.Date) return false;
+        var vals = ts.ValueColumns
+            .Where(c => ValidColumn(d, c) && KindOf(c) is ColumnKind.Integer or ColumnKind.Decimal)
+            .Distinct(StringComparer.Ordinal)
+            .Take(8)
+            .ToList();
+        if (vals.Count == 0) vals = LensQuery.SuggestMeasureColumns(d).Take(2).ToList();
+        if (vals.Count == 0) return false;
+        string measure = ValidColumn(d, ts.PeriodMeasure) && KindOf(ts.PeriodMeasure) is ColumnKind.Integer or ColumnKind.Decimal
+            ? ts.PeriodMeasure
+            : vals[0];
+        var periods = new List<PeriodText>();
+        if (ts.Periods is not null)
+        {
+            foreach (var p in ts.Periods.Take(4))
+            {
+                if (p is null) continue;
+                periods.Add(new PeriodText(p.Label, p.StartText ?? string.Empty, p.EndText ?? string.Empty));
+            }
+        }
+
+        TrendMode.Value = ts.Mode;
+        TrendTimeColumn.Value = ts.TimeColumn;
+        TrendValueColumns.Value = vals;
+        TrendGrain.Value = ts.Grain;
+        TrendAggregate.Value = ts.Aggregate;
+        TrendNormalize.Value = ts.Normalize;
+        PeriodMeasure.Value = measure;
+        TrendAlign.Value = ts.Align;
+        TrendPeriods.Value = periods;
+        double s = Math.Clamp(double.IsNaN(ts.ViewStart) ? 0d : ts.ViewStart, 0d, 1d);
+        double e = Math.Clamp(double.IsNaN(ts.ViewEnd) ? 1d : ts.ViewEnd, 0d, 1d);
+        if (e <= s) { s = 0d; e = 1d; }
+        TrendViewStart.Value = s;
+        TrendViewEnd.Value = e;
+        TrendQuickDays.Value = Math.Max(0, ts.QuickDays);
+        _trendSource = null;
+        _trendSourceKey = string.Empty;
+        _trendNormalizeTouched = true;
+        return true;
     }
 
     public void DeleteView(SavedView view)
@@ -1006,6 +1166,26 @@ public sealed partial class LensStore : IDisposable
             {
                 filters.Add($"{E(f.Column)},{E(((int)f.Operator).ToString(CultureInfo.InvariantCulture))},{E(f.Value)}");
             }
+            string trendField = string.Empty;
+            if (v.Trend is { } ts)
+            {
+                const string sep = "\u001f";
+                const string psep = "\u001e";
+                trendField = string.Join(",",
+                    "1",
+                    ((int)ts.Mode).ToString(CultureInfo.InvariantCulture),
+                    E(ts.TimeColumn),
+                    E(string.Join(sep, ts.ValueColumns ?? Array.Empty<string>())),
+                    ((int)ts.Grain).ToString(CultureInfo.InvariantCulture),
+                    ((int)ts.Aggregate).ToString(CultureInfo.InvariantCulture),
+                    ((int)ts.Normalize).ToString(CultureInfo.InvariantCulture),
+                    E(ts.PeriodMeasure ?? string.Empty),
+                    ((int)ts.Align).ToString(CultureInfo.InvariantCulture),
+                    ts.ViewStart.ToString("R", CultureInfo.InvariantCulture),
+                    ts.ViewEnd.ToString("R", CultureInfo.InvariantCulture),
+                    ts.QuickDays.ToString(CultureInfo.InvariantCulture),
+                    string.Join(psep, (ts.Periods ?? Array.Empty<PeriodText>()).Select(p => $"{E(p.Label)},{E(p.StartText)},{E(p.EndText)}")));
+            }
             lines.Add(string.Join("|",
                 E(v.Name), E(v.DatasetId), ((int)v.Tab).ToString(CultureInfo.InvariantCulture),
                 ((int)v.Chart).ToString(CultureInfo.InvariantCulture),
@@ -1013,7 +1193,8 @@ public sealed partial class LensStore : IDisposable
                 ((int)v.Aggregate).ToString(CultureInfo.InvariantCulture),
                 ((int)v.RowGrain).ToString(CultureInfo.InvariantCulture),
                 ((int)v.ColumnGrain).ToString(CultureInfo.InvariantCulture),
-                string.Join(";", filters)));
+                string.Join(";", filters),
+                trendField));
         }
         return string.Join("\n", lines);
     }
@@ -1045,8 +1226,44 @@ public sealed partial class LensStore : IDisposable
                     if (!int.TryParse(D(f[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out int op)) continue;
                     filters.Add(new FilterCondition(D(f[0]), (FilterOperator)op, D(f[2])));
                 }
+                TrendSavedConfig? trend = null;
+                if (parts.Length >= 12 && parts[11].Length > 0)
+                {
+                    try
+                    {
+                        const string sep = "\u001f";
+                        const string psep = "\u001e";
+                        var tp = parts[11].Split(',');
+                        if (tp.Length >= 13 && tp[0] == "1" &&
+                            int.TryParse(tp[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tmode) &&
+                            int.TryParse(tp[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tgrain) &&
+                            int.TryParse(tp[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tagg) &&
+                            int.TryParse(tp[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tnorm) &&
+                            int.TryParse(tp[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out int talign) &&
+                            double.TryParse(tp[9], NumberStyles.Float, CultureInfo.InvariantCulture, out double tvs) &&
+                            double.TryParse(tp[10], NumberStyles.Float, CultureInfo.InvariantCulture, out double tve) &&
+                            int.TryParse(tp[11], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tq))
+                        {
+                            var tcolumns = D(tp[3]).Split(sep, StringSplitOptions.RemoveEmptyEntries);
+                            var tperiods = new List<PeriodText>();
+                            foreach (var pp in tp[12].Split(psep, StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                var pf = pp.Split(',');
+                                if (pf.Length != 3) continue;
+                                tperiods.Add(new PeriodText(D(pf[0]), D(pf[1]), D(pf[2])));
+                            }
+                            trend = new TrendSavedConfig(
+                                (TrendKind)tmode, D(tp[2]), tcolumns, (TimeGrain)tgrain, (MeasureAggregate)tagg,
+                                (SeriesNormalize)tnorm, D(tp[7]), (PeriodAlignMode)talign, tperiods, tvs, tve, tq);
+                        }
+                    }
+                    catch
+                    {
+                        trend = null;
+                    }
+                }
                 list.Add(new SavedView(name, ds, (LensTab)tab, (ChartKind)chart, D(parts[4]), colCol.Length == 0 ? null : colCol,
-                    D(parts[6]), (MeasureAggregate)agg, (DateGrain)rg, (DateGrain)cg, filters));
+                    D(parts[6]), (MeasureAggregate)agg, (DateGrain)rg, (DateGrain)cg, filters, trend));
                 if (list.Count >= 12) break;
             }
         }

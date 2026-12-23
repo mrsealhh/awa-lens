@@ -24,7 +24,7 @@
                     <AppIcon Name="upload" Class="ic" />
                     <text>导入数据</text>
                 </div>
-                <div class="side-hint">CSV / TSV · 数据只在本地解析</div>
+                <div class="side-hint">CSV / TSV / XLSX / XLS · 数据只在本地解析</div>
             </div>
 
             <div class="side-scroll">
@@ -51,12 +51,17 @@
 
                 <div class="side-label side-label-gap">
                     <text>已保存视图</text>
-                    <span class="side-count">@Store.SavedViews.Value.Count</span>
+                    <div class="side-label-actions">
+                        <span class="side-count">@Store.SavedViews.Value.Count</span>
+                        <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="保存当前视图" aria-label="保存当前视图" @onclick="OpenSaveView">
+                            <AppIcon Name="plus" Class="ic-xs" />
+                        </div>
+                    </div>
                 </div>
                 @if (Store.SavedViews.Value.Count == 0)
                 {
-                    <div class="side-empty">
-                        <text>在「透视分析」里把配置保存成视图，随时一键回到这个视角。</text>
+                    <div class="side-empty side-empty-click" role="button" tabindex="0" title="保存当前视图" @onclick="OpenSaveView">
+                        <text>当前页签、筛选条件与透视 / 趋势配置都能存成视图。点这里或右上角书签按钮保存第一个视图。</text>
                     </div>
                 }
                 else
@@ -68,7 +73,7 @@
                                 <AppIcon Name="bookmark" Class="view-ico" />
                                 <span class="view-copy">
                                     <span class="view-name">@v.Name</span>
-                                    <span class="view-meta">@DatasetLabel(v.DatasetId) · @LensText.AggregateLabel(v.Aggregate)</span>
+                                    <span class="view-meta">@ViewMeta(v)</span>
                                 </span>
                             </div>
                             <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="删除视图" aria-label="删除视图" @onclick="() => Store.DeleteView(v)">
@@ -80,11 +85,36 @@
             </div>
 
             <div class="side-foot">
-                <div class="privacy-chip">
-                    <AppIcon Name="shield" Class="ic-xs" />
-                    <text>本地优先 · 零上传</text>
+                <div class="side-foot-row">
+                    <div class="promo-btn" role="button" tabindex="0" title="打开 GitHub 仓库，点 Star 支持本项目" aria-label="Star on GitHub" @onclick="OpenRepoForStar">
+                        <AppIcon Name="star" Class="ic-xs star-gold" />
+                        <text>Star 支持</text>
+                        @if (RepoStarsText() is { Length: > 0 } starsText)
+                        {
+                            <span class="star-count">@starsText</span>
+                        }
+                    </div>
+                    <div class="side-foot-actions">
+                        <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="打开在线版 / 项目主页" aria-label="打开在线版" @onclick="OpenProjectPages">
+                            <AppIcon Name="globe" Class="ic-xs" />
+                        </div>
+                        <span class="platform-chip">@PlatformLabel</span>
+                    </div>
                 </div>
-                <div class="platform-chip">@PlatformLabel</div>
+                <div class="side-foot-row">
+                    <div class="privacy-chip">
+                        <AppIcon Name="shield" Class="ic-xs" />
+                        <text>本地优先 · 零上传</text>
+                    </div>
+                    <div class="@VersionButtonClass()" role="button" tabindex="0" title="关于与更新（当前 v@(LensStore.AppVersion)）" aria-label="关于与更新" @onclick="OpenUpdateCenter">
+                        @if (HasUpdateBadge())
+                        {
+                            <span class="update-dot"></span>
+                        }
+                        <text>v@(LensStore.AppVersion)</text>
+                        <AppIcon Name="refresh" Class="ic-xs" />
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -102,6 +132,9 @@
                         <span class="@QualityDotClass()"></span>
                         <text class="quality-text">质量 @Store.QualityScore</text>
                         <text class="quality-label">@Store.QualityLabel</text>
+                    </div>
+                    <div class="icon-btn topbar-save" role="button" tabindex="0" title="保存当前视图（任意页签均可保存）" aria-label="保存当前视图" @onclick="OpenSaveView">
+                        <AppIcon Name="bookmark" Class="ic" />
                     </div>
                     <div class="icon-btn" role="button" tabindex="0" title="@(Store.Dark.Value ? "切换到浅色主题" : "切换到深色主题")" aria-label="切换主题" @onclick="Store.ToggleDark">
                         <AppIcon Name="@(Store.Dark.Value ? "sun" : "moon")" Class="ic" />
@@ -186,10 +219,20 @@
                                 <div class="eyebrow"><span class="eyebrow-line"></span><text>OVERVIEW · 数据体检报告</text></div>
                                 <div class="page-title">@Store.Data.Value.Name</div>
                                 <div class="page-desc">@Store.Data.Value.Info.Description</div>
+                                <div class="hero-cta-row">
+                                    <div class="btn btn-outline btn-sm hero-import-btn" role="button" tabindex="0" @onclick="OpenImport">
+                                        <AppIcon Name="upload" Class="ic-xs" /><text>导入我的 CSV / Excel</text>
+                                    </div>
+                                    <text class="hero-cta-hint">支持 .csv / .tsv / .xlsx / .xls · 数据只在本地解析</text>
+                                </div>
                                 <div class="hero-facts">
                                     <span class="fact-chip"><AppIcon Name="table" Class="ic-xs" /><text>@Store.RowCount.ToString("N0", Invariant) 行</text></span>
                                     <span class="fact-chip"><AppIcon Name="layers" Class="ic-xs" /><text>@Store.ColumnCount 列</text></span>
                                     <span class="fact-chip"><AppIcon Name="database" Class="ic-xs" /><text>约 @SizeText()</text></span>
+                                    @if (!string.IsNullOrEmpty(Store.ParsePerf.Value))
+                                    {
+                                        <span class="fact-chip fact-chip-perf" title="最近一次导入解析 + 画像 + 洞察的总耗时"><AppIcon Name="clock" Class="ic-xs" /><text>@Store.ParsePerf.Value</text></span>
+                                    }
                                     @if (Store.Data.Value.ParseWarnings > 0)
                                     {
                                         <span class="fact-chip fact-chip-warn"><AppIcon Name="alert" Class="ic-xs" /><text>解析修正 @Store.Data.Value.ParseWarnings 处</text></span>
@@ -840,6 +883,12 @@
                                     <AppIcon Name="clock" Class="ic-xs" />
                                     <text>@tr.WindowLabel</text>
                                 </span>
+                                @if (!string.IsNullOrEmpty(Store.TrendPerf.Value))
+                                {
+                                    <span class="perf-chip" title="最近一次趋势快照计算耗时（窗口分桶 / 聚合 / 重合度）">
+                                        <AppIcon Name="clock" Class="ic-xs" /><text>趋势 @Store.TrendPerf.Value</text>
+                                    </span>
+                                }
                                 @if (tmode == TrendKind.Metrics)
                                 {
                                     <div class="quick-ranges">
@@ -966,11 +1015,11 @@
     @if (ImportOpen)
     {
         <div class="modal-scrim" @onclick="CloseImport"></div>
-        <div class="modal-card import-modal" role="dialog" aria-label="导入 CSV 数据">
+        <div class="modal-card import-modal" role="dialog" aria-label="导入 CSV / Excel 数据">
             <div class="modal-head">
                 <div>
-                    <div class="modal-title">导入 CSV 数据</div>
-                    <div class="modal-sub">数据只在本机解析与统计，全程不会上传</div>
+                    <div class="modal-title">导入 CSV / Excel 数据</div>
+                    <div class="modal-sub">支持 CSV / TSV / Excel（.xlsx / .xls）· 数据只在本机解析与统计，全程不会上传</div>
                 </div>
                 <div class="icon-btn" role="button" tabindex="0" title="关闭" aria-label="关闭" @onclick="CloseImport">
                     <AppIcon Name="x" Class="ic" />
@@ -982,19 +1031,19 @@
                     <text class="field-label">数据集名称</text>
                     <input class="text-input" value="@ImportName" placeholder="例如：11 月销售明细" @oninput="OnImportNameInput" />
                 </div>
-                <div class="btn btn-outline import-pick-btn" role="button" tabindex="0" @onclick="() => _ = PickCsvFileAsync()">
-                    <AppIcon Name="file" Class="ic-xs" /><text>选择 CSV 文件</text>
+                <div class="btn btn-outline import-pick-btn" role="button" tabindex="0" @onclick="() => _ = PickDataFileAsync()">
+                    <AppIcon Name="file" Class="ic-xs" /><text>选择文件（CSV / Excel）</text>
                 </div>
             </div>
 
             <div class="import-or"><span class="import-or-line"></span><text>或直接粘贴 CSV / TSV 文本</text><span class="import-or-line"></span></div>
 
-            <textarea class="import-textarea" value="@Store.ImportText.Value" placeholder="例如：订单号,日期,区域,金额 / A001,2025-01-03,华东,1280.00" @oninput="OnImportTextInput"></textarea>
+            <textarea class="import-textarea" value="@Store.ImportText.Value" placeholder="例如：订单号,日期,区域,金额 / A001,2025-01-03,华东,1280.00&#10;（Excel 文件请用上方「选择文件」按钮）" @oninput="OnImportTextInput"></textarea>
 
             <div class="import-tips">
-                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>自动识别分隔符</text></span>
-                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>引号转义与嵌入换行</text></span>
-                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>上限 @(LensCsv.MaxChars / 1024 / 1024) MB / @(LensCsv.MaxRows / 10000) 万行</text></span>
+                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>CSV / TSV / XLSX / XLS</text></span>
+                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>Excel 读取首个可见工作表，保留日期格式</text></span>
+                <span class="tip-chip"><AppIcon Name="check" Class="ic-xs" /><text>上限 @(LensWorkbook.MaxBytes / 1024 / 1024) MB / @(LensCsv.MaxRows / 10000) 万行</text></span>
             </div>
 
             @if (Store.ImportError.Value is not null)
@@ -1022,7 +1071,7 @@
             <div class="modal-head">
                 <div>
                     <div class="modal-title">保存当前视图</div>
-                    <div class="modal-sub">记录当前数据集、筛选条件与透视配置</div>
+                    <div class="modal-sub">记录当前数据集、页签、筛选条件与透视 / 趋势配置</div>
                 </div>
                 <div class="icon-btn" role="button" tabindex="0" title="关闭" aria-label="关闭" @onclick="CloseSaveView">
                     <AppIcon Name="x" Class="ic" />
@@ -1034,8 +1083,18 @@
             </div>
             <div class="save-preview">
                 <span class="preview-chip">@Store.Data.Value.Name</span>
-                <span class="preview-chip">@Store.PivotConfig.Value.RowColumn × @(Store.PivotConfig.Value.ColumnColumn ?? "单列")</span>
-                <span class="preview-chip">@MeasurePhrase(Store.PivotConfig.Value)</span>
+                <span class="preview-chip">@TabLabel(Store.Tab.Value)</span>
+                @if (Store.Tab.Value == LensTab.Trend)
+                {
+                    <span class="preview-chip">@(Store.TrendMode.Value == TrendKind.Metrics ? "多指标同轴" : "时段叠加")</span>
+                    <span class="preview-chip">@Store.TrendTimeColumn.Value · @TrendGrainLabel(Store.TrendGrain.Value)</span>
+                    <span class="preview-chip">@(Store.TrendNormalize.Value == SeriesNormalize.MinMax ? "归一化 0–100" : Store.TrendNormalize.Value == SeriesNormalize.ZScore ? "Z-Score" : "原始值")</span>
+                }
+                else
+                {
+                    <span class="preview-chip">@Store.PivotConfig.Value.RowColumn × @(Store.PivotConfig.Value.ColumnColumn ?? "单列")</span>
+                    <span class="preview-chip">@MeasurePhrase(Store.PivotConfig.Value)</span>
+                }
                 @if (Store.HasFilters)
                 {
                     <span class="preview-chip preview-chip-accent">@Store.Filters.Value.Count 个筛选条件</span>
@@ -1046,6 +1105,127 @@
                 <div class="btn btn-primary" role="button" tabindex="0" @onclick="SubmitSaveView">
                     <AppIcon Name="bookmark" Class="ic-sm" /><text>保存视图</text>
                 </div>
+            </div>
+        </div>
+    }
+
+    @* ───────────────────────────── 关于与更新弹窗 ───────────────────────────── *@
+    @if (UpdateOpen)
+    {
+        var us = CurrentUpdateStatus();
+        var latest = us.Latest;
+        <div class="modal-scrim" @onclick="CloseUpdateCenter"></div>
+        <div class="modal-card update-modal" role="dialog" aria-label="关于与更新">
+            <div class="modal-head">
+                <div>
+                    <div class="modal-title">关于与更新</div>
+                    <div class="modal-sub">AwaLens v@(LensStore.AppVersion) · 本地优先的数据分析台（Desktop + WebAssembly）</div>
+                </div>
+                <div class="icon-btn" role="button" tabindex="0" title="关闭" aria-label="关闭" @onclick="CloseUpdateCenter">
+                    <AppIcon Name="x" Class="ic" />
+                </div>
+            </div>
+
+            <div class="promo-card">
+                <div class="promo-main">
+                    <div class="promo-title">
+                        <AppIcon Name="star" Class="ic-sm star-gold" />
+                        <text>喜欢 AwaLens？在 GitHub 点个 Star 支持持续开发</text>
+                    </div>
+                    <div class="promo-sub">@PromoLine()</div>
+                </div>
+                <div class="promo-actions">
+                    <div class="btn btn-ink btn-sm" role="button" tabindex="0" @onclick="OpenRepoForStar">
+                        <AppIcon Name="star" Class="ic-xs" /><text>Star 本项目</text>
+                    </div>
+                    <div class="btn btn-outline btn-sm" role="button" tabindex="0" @onclick="OpenProjectPages">
+                        <AppIcon Name="globe" Class="ic-xs" /><text>在线版</text>
+                    </div>
+                    <div class="btn btn-outline btn-sm" role="button" tabindex="0" @onclick="OpenAwAuiRepo">
+                        <text>AwAUI 框架</text>
+                    </div>
+                </div>
+            </div>
+
+            <div class="update-status-row">
+                <span class="@UpdateStatusDotClass(us)"></span>
+                <text class="update-status-text">@us.Message</text>
+                @if (us.LastCheckedAt is { } checkedAt)
+                {
+                    <text class="update-time">检查于 @checkedAt.ToLocalTime().ToString("HH:mm", Invariant)</text>
+                }
+            </div>
+
+            @if (us.Phase == UpdatePhase.Downloading || us.Phase == UpdatePhase.Verifying)
+            {
+                <div class="update-progress">
+                    <span class="update-progress-fill" style="@("width:" + ProgressPercent(us).ToString("0", Invariant) + "%;")"></span>
+                </div>
+                <div class="update-progress-meta">
+                    <text>@(us.Phase == UpdatePhase.Verifying ? "下载完成，正在校验 SHA-256…" : "正在从 GitHub Releases 下载更新…")</text>
+                    <text>@ProgressPercent(us).ToString("0", Invariant)%</text>
+                </div>
+            }
+
+            @if (latest is not null)
+            {
+                <div class="release-card">
+                    <div class="release-head">
+                        <div class="release-head-left">
+                            <text class="release-version">v@(latest.Version)</text>
+                            @if (us.Skipped)
+                            {
+                                <span class="release-badge release-badge-skip">已跳过</span>
+                            }
+                            else if (us.UpdateAvailable)
+                            {
+                                <span class="release-badge">可更新</span>
+                            }
+                            else if (latest.Version == LensStore.AppVersion)
+                            {
+                                <span class="release-badge release-badge-current">当前版本</span>
+                            }
+                            else
+                            {
+                                <span class="release-badge release-badge-current">GitHub 最新</span>
+                            }
+                            <text class="release-tag">@latest.TagName</text>
+                        </div>
+                        <text class="release-date">@ReleaseDateText(latest)</text>
+                    </div>
+                    <div class="release-title">@latest.Title</div>
+                    <div class="release-notes">@ReleaseExcerpt(latest.Notes)</div>
+                    <div class="release-meta">@ReleaseAssetLine(latest, us)</div>
+                </div>
+            }
+
+            <div class="modal-foot update-foot">
+                <div class="btn btn-ghost" role="button" tabindex="0" @onclick="CloseUpdateCenter"><text>关闭</text></div>
+                <div class="update-foot-spacer"></div>
+                @if (us.Skipped && latest is not null)
+                {
+                    <div class="btn btn-outline btn-sm" role="button" tabindex="0" @onclick="() => _ = ClearSkipUpdateAsync()"><text>取消跳过 v@(latest.Version)</text></div>
+                }
+                else if (us.UpdateAvailable)
+                {
+                    <div class="btn btn-ghost btn-sm" role="button" tabindex="0" @onclick="SkipUpdateVersion"><text>跳过此版本</text></div>
+                }
+                <div class="@(us.IsBusy ? "btn btn-outline btn-sm disabled" : "btn btn-outline btn-sm")" role="button" tabindex="0" @onclick="() => _ = CheckUpdatesAsync(true)">
+                    <AppIcon Name="refresh" Class="ic-xs" /><text>@(us.Phase == UpdatePhase.Checking ? "检查中…" : "检查更新")</text>
+                </div>
+                @if (us.Phase == UpdatePhase.ReadyToInstall && us.CanSelfInstall)
+                {
+                    <div class="@(us.IsBusy ? "btn btn-primary btn-sm disabled" : "btn btn-primary btn-sm")" role="button" tabindex="0" @onclick="() => _ = InstallUpdateAsync()">
+                        <AppIcon Name="refresh" Class="ic-xs" /><text>立即重启更新</text>
+                    </div>
+                }
+                else if (us.UpdateAvailable && latest is not null)
+                {
+                    <div class="@(us.IsBusy ? "btn btn-primary btn-sm disabled" : "btn btn-primary btn-sm")" role="button" tabindex="0" @onclick="() => _ = DownloadOrOpenUpdateAsync()">
+                        <AppIcon Name="@(us.CanSelfInstall ? "download" : "globe")" Class="ic-xs" />
+                        <text>@(us.Phase is UpdatePhase.Downloading or UpdatePhase.Verifying ? "下载并校验中…" : (us.CanSelfInstall ? "下载并验证更新" : "前往 Release 下载"))</text>
+                    </div>
+                }
             </div>
         </div>
     }
@@ -1073,6 +1253,9 @@
     [State] string _importName = "我的数据";
     [State] string _viewName = string.Empty;
     [State] string _picker = string.Empty;
+    [State] bool _updateOpen;
+    [State] UpdateStatus _updateState = null!;
+    [State] UpdatePromoInfo _promoInfo = null!;
 
     static readonly IReadOnlyList<DatasetInfo> Samples = LensCatalog.Samples;
     static readonly IReadOnlyList<ChartKind> ChartKinds = [ChartKind.Bar, ChartKind.Line, ChartKind.Pie];
@@ -1557,6 +1740,7 @@
         string baseNote = $"基于 {pv.FilteredRowCount.ToString("N0", Invariant)} 行 · 共 {pv.GroupCount} 个分组";
         if (pv.TruncatedRows > 0) baseNote += $" · 仅显示 Top {pv.RowKeys.Count}，其余 {pv.TruncatedRows} 组已折叠";
         if (!pv.HasColumnSplit) baseNote += " · 列维度未拆分，度量汇总为单列";
+        if (!string.IsNullOrEmpty(Store.PivotPerf.Value)) baseNote += " · 透视" + Store.PivotPerf.Value;
         return baseNote;
     }
 
@@ -1671,7 +1855,7 @@
         string text = Store.ImportText.Value;
         if (string.IsNullOrWhiteSpace(text))
         {
-            Store.ImportError.Value = "请先粘贴 CSV / TSV 文本，或点击「选择 CSV 文件」。";
+            Store.ImportError.Value = "请先粘贴 CSV / TSV 文本，或点击「选择文件（CSV / Excel）」。";
             return;
         }
         if (Store.ImportCsv(text, ImportName))
@@ -1680,44 +1864,43 @@
         }
     }
 
-    async Task PickCsvFileAsync()
+    async Task PickDataFileAsync()
     {
         try
         {
-            var options = new FilePickerOptions { Title = "选择 CSV / TSV 文件", AllowMultiple = false };
+            var options = new FilePickerOptions { Title = "选择数据文件（CSV / TSV / XLSX / XLS）", AllowMultiple = false };
             var result = await Platform.Files.PickFilesAsync(options);
             if (result.Status == PickerStatus.Ok && result.Value is { Count: > 0 } files)
             {
                 var file = files[0];
                 await using var stream = await file.OpenReadAsync();
-                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                var buffer = new char[LensCsv.MaxChars + 1];
-                int total = 0;
-                while (total < buffer.Length)
+                using var memory = new MemoryStream();
+                var buffer = new byte[81920];
+                while (true)
                 {
-                    int read = await reader.ReadAsync(buffer.AsMemory(total, buffer.Length - total));
+                    int read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length));
                     if (read <= 0) break;
-                    total += read;
+                    if (memory.Length + read > LensWorkbook.MaxBytes)
+                    {
+                        Store.ImportError.Value = $"文件超过 {LensWorkbook.MaxBytes / 1024 / 1024} MB 上限，请先在表格软件中拆分后再导入。";
+                        return;
+                    }
+                    memory.Write(buffer, 0, read);
                 }
-                if (total > LensCsv.MaxChars)
-                {
-                    Store.ImportError.Value = $"文件超过 {LensCsv.MaxChars / 1024 / 1024} MB 上限，请先在表格软件中拆分后再导入。";
-                    return;
-                }
-                string text = new string(buffer, 0, total);
-                if (string.IsNullOrWhiteSpace(text))
+                byte[] bytes = memory.ToArray();
+                if (bytes.Length == 0)
                 {
                     Store.ImportError.Value = "文件内容为空，没有可解析的数据。";
                     return;
                 }
-                if (Store.ImportCsv(text, ImportName))
+                if (Store.ImportBytes(bytes, "上传文件", ImportName))
                 {
                     ImportOpen = false;
                 }
             }
             else if (result.Status == PickerStatus.Unsupported)
             {
-                Store.ImportError.Value = "当前环境不支持文件选择，请改用粘贴文本导入。";
+                Store.ImportError.Value = "当前环境不支持文件选择，请改用粘贴 CSV / TSV 文本导入。";
             }
             else if (result.Status == PickerStatus.Failed)
             {
@@ -2070,6 +2253,279 @@
         // 避免滚轮缩放的同时把页面一起滚走
         e.PreventDefault();
         Store.TrendZoomBy(e.DeltaY < 0 ? 0.82 : 1.22);
+    }
+
+
+    // ------------------------------------------------------------------ v1.2 productization: views / perf / promo / updates
+
+    string TabLabel(LensTab tab) => tab switch
+    {
+        LensTab.Overview => "总览",
+        LensTab.Table => "数据表",
+        LensTab.Pivot => "透视分析",
+        LensTab.Trend => "趋势对比",
+        _ => "总览",
+    };
+
+    string ViewMeta(SavedView v)
+    {
+        string ds = DatasetLabel(v.DatasetId);
+        string extra = v.Tab switch
+        {
+            LensTab.Trend when v.Trend is { } ts => ts.Mode == TrendKind.Metrics ? "多指标趋势" : "时段叠加",
+            LensTab.Trend => "趋势对比",
+            LensTab.Pivot => $"透视 · {LensText.AggregateLabel(v.Aggregate)}",
+            LensTab.Table => "数据表",
+            _ => "总览",
+        };
+        return $"{ds} · {extra}";
+    }
+
+    protected override void OnMount()
+    {
+        base.OnMount();
+        if (UpdateHost.Service is { } svc)
+        {
+            _ = AutoCheckUpdatesAsync(svc);
+        }
+    }
+
+    async Task AutoCheckUpdatesAsync(UpdateService svc)
+    {
+        try
+        {
+            if (svc.InitialDelay > TimeSpan.Zero) await Task.Delay(svc.InitialDelay);
+            if (!svc.AutoCheckEnabled) return;
+            var st = await svc.CheckAsync(false);
+            UpdateState = st;
+            if (st.Promo is not null) PromoInfo = st.Promo;
+            else await LoadPromoAsync(svc);
+            if (st.UpdateAvailable && st.Latest is { } rel)
+            {
+                Store.ShowToast($"发现新版本 v{rel.Version}，点击左下角版本号查看更新");
+            }
+        }
+        catch
+        {
+            // 自动检查失败保持静默，不打扰正常使用
+        }
+    }
+
+    async Task LoadPromoAsync(UpdateService svc)
+    {
+        try
+        {
+            var promo = await svc.RefreshPromoAsync();
+            if (promo is not null) PromoInfo = promo;
+        }
+        catch
+        {
+            // 推广信息失败不影响主流程
+        }
+    }
+
+    void OpenRepoForStar() => _ = OpenUrlAsync(UpdateService.GitHubRepoUrl);
+    void OpenProjectPages() => _ = OpenUrlAsync(UpdateService.PagesUrl);
+    void OpenAwAuiRepo() => _ = OpenUrlAsync(UpdateService.AwAuiRepoUrl);
+
+    async Task OpenUrlAsync(string url)
+    {
+        try
+        {
+            await Platform.Launcher.LaunchUriAsync(new Uri(url));
+        }
+        catch
+        {
+            Store.ShowToast("无法打开链接：" + url);
+        }
+    }
+
+    UpdatePromoInfo CurrentPromo() => PromoInfo ?? UpdateHost.Service?.Status.Promo!;
+
+    string RepoStarsText()
+    {
+        int? n = CurrentPromo()?.RepoStars;
+        return n is > 0 ? FormatStarCount(n.Value) : string.Empty;
+    }
+
+    static string FormatStarCount(int n) => n >= 1000
+        ? (n / 1000d).ToString("0.#", Invariant) + "k"
+        : n.ToString("N0", Invariant);
+
+    string PromoLine()
+    {
+        var p = CurrentPromo();
+        if (p is null) return "GitHub 开源 · MIT 许可 · 欢迎 Star、Issue 与 PR";
+        string repo = p.RepoStars is int rs ? FormatStarCount(rs) : "—";
+        string aw = p.AwAuiStars is int aws ? FormatStarCount(aws) : "—";
+        return $"AwaLens ★ {repo} · AwAUI 框架 ★ {aw} · MIT 开源，欢迎 Star / Issue / PR";
+    }
+
+    bool HasUpdateBadge() => UpdateState?.UpdateAvailable ?? false;
+    string VersionButtonClass() => HasUpdateBadge() ? "version-btn has-update" : "version-btn";
+
+    UpdateStatus CurrentUpdateStatus() => UpdateState ?? UpdateHost.Service?.Status
+        ?? new UpdateStatus(UpdatePhase.Idle, "点击「检查更新」从 GitHub 获取最新版本。", LensStore.AppVersion);
+
+    void OpenUpdateCenter()
+    {
+        ClosePickers();
+        UpdateOpen = true;
+        if (UpdateState is null)
+        {
+            UpdateState = UpdateHost.Service?.Status
+                ?? new UpdateStatus(UpdatePhase.Idle, "点击「检查更新」从 GitHub 获取最新版本。", LensStore.AppVersion);
+        }
+        if (UpdateHost.Service is { } svc && PromoInfo is null)
+        {
+            _ = LoadPromoAsync(svc);
+        }
+    }
+
+    void CloseUpdateCenter() => UpdateOpen = false;
+
+    async Task CheckUpdatesAsync(bool manual)
+    {
+        var svc = UpdateHost.Service;
+        if (svc is null)
+        {
+            UpdateState = CurrentUpdateStatus() with { Phase = UpdatePhase.Failed, Message = "更新服务未初始化，暂时无法检查更新。" };
+            Store.ShowToast("更新服务未初始化");
+            return;
+        }
+        if (svc.Status.IsBusy) return;
+        UpdateState = svc.Status with { Phase = UpdatePhase.Checking, Message = "正在检查 GitHub 上的最新版本…" };
+        var st = await svc.CheckAsync(manual);
+        UpdateState = st;
+        if (st.Promo is not null) PromoInfo = st.Promo;
+        else if (manual) await LoadPromoAsync(svc);
+        if (manual)
+        {
+            if (st.Phase == UpdatePhase.Failed) Store.ShowToast(st.Message);
+            else if (st.Phase == UpdatePhase.UpToDate) Store.ShowToast($"当前已是最新版本 v{LensStore.AppVersion}");
+            else if (st.UpdateAvailable && st.Latest is { } rel) Store.ShowToast($"发现新版本 v{rel.Version}");
+            else if (st.Skipped) Store.ShowToast("该版本已被跳过，可点「取消跳过」恢复提示");
+        }
+    }
+
+    async Task DownloadOrOpenUpdateAsync()
+    {
+        var svc = UpdateHost.Service;
+        if (svc is null)
+        {
+            Store.ShowToast("更新服务未初始化");
+            return;
+        }
+        if (svc.Status.IsBusy) return;
+        var st = UpdateState ?? svc.Status;
+        if (st.Latest is null)
+        {
+            st = await svc.CheckAsync(true);
+            UpdateState = st;
+        }
+        if (st.Latest is not { } rel) return;
+
+        if (!st.CanSelfInstall)
+        {
+            await OpenUrlAsync(rel.ReleaseUrl);
+            return;
+        }
+
+        var task = svc.DownloadAsync();
+        while (!task.IsCompleted)
+        {
+            await Task.Delay(120);
+            UpdateState = svc.Status;
+        }
+        var done = await task;
+        UpdateState = done;
+        if (done.Phase == UpdatePhase.ReadyToInstall)
+        {
+            Store.ShowToast($"v{rel.Version} 已下载并通过 SHA-256 校验，点「立即重启更新」完成升级");
+        }
+        else if (done.Phase == UpdatePhase.Failed)
+        {
+            Store.ShowToast(done.Message);
+        }
+    }
+
+    async Task InstallUpdateAsync()
+    {
+        var svc = UpdateHost.Service;
+        if (svc is null)
+        {
+            Store.ShowToast("更新服务未初始化");
+            return;
+        }
+        if (svc.Status.IsBusy) return;
+        UpdateState = svc.Status with { Phase = UpdatePhase.Installing, Message = "正在启动更新助手并重启应用…" };
+        var st = await svc.InstallAsync();
+        UpdateState = st;
+        if (st.Phase == UpdatePhase.Failed) Store.ShowToast(st.Message);
+    }
+
+    void SkipUpdateVersion()
+    {
+        var svc = UpdateHost.Service;
+        if (svc is null) return;
+        svc.SkipLatest();
+        UpdateState = svc.Status;
+        if (UpdateState.Latest is { } rel) Store.ShowToast($"已跳过 v{rel.Version}");
+    }
+
+    async Task ClearSkipUpdateAsync()
+    {
+        var svc = UpdateHost.Service;
+        if (svc is null) return;
+        svc.ClearSkip();
+        await CheckUpdatesAsync(true);
+    }
+
+    static string UpdateStatusDotClass(UpdateStatus us) => us.Phase switch
+    {
+        UpdatePhase.UpToDate => "us-dot ok",
+        UpdatePhase.Available or UpdatePhase.ReadyToInstall => "us-dot warn",
+        UpdatePhase.Failed => "us-dot bad",
+        UpdatePhase.Checking or UpdatePhase.Downloading or UpdatePhase.Verifying or UpdatePhase.Installing => "us-dot busy",
+        _ => "us-dot idle",
+    };
+
+    static double ProgressPercent(UpdateStatus us) => Math.Clamp((us.Progress ?? 0d) * 100d, 0d, 100d);
+
+    static string ReleaseDateText(UpdateReleaseInfo rel) => rel.PublishedAt is { } d
+        ? "发布 " + d.ToLocalTime().ToString("yyyy-MM-dd", Invariant)
+        : string.Empty;
+
+    static string ReleaseExcerpt(string notes)
+    {
+        string text = (notes ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Replace("**", string.Empty, StringComparison.Ordinal);
+        var lines = new List<string>();
+        foreach (var rawLine in text.Split('\n'))
+        {
+            string line = rawLine.TrimEnd();
+            if (line.StartsWith("### ", StringComparison.Ordinal)) line = "· " + line[4..];
+            else if (line.StartsWith("## ", StringComparison.Ordinal)) line = line[3..];
+            else if (line.StartsWith("# ", StringComparison.Ordinal)) line = line[2..];
+            if (line.StartsWith("- ", StringComparison.Ordinal)) line = "• " + line[2..];
+            lines.Add(line);
+        }
+        string polished = string.Join("\n", lines).Trim();
+        if (polished.Length == 0) return "该版本没有附加说明，可前往 Release 页面查看详情。";
+        return polished.Length <= 640 ? polished : polished[..638].TrimEnd() + "…";
+    }
+
+    static string ReleaseAssetLine(UpdateReleaseInfo rel, UpdateStatus us)
+    {
+        var parts = new List<string>();
+        if (rel.ExeAsset is { } exe && exe.Size > 0)
+        {
+            parts.Add($"安装包 AwaLens.exe · {(exe.Size / 1024d / 1024d).ToString("0.##", Invariant)} MB");
+        }
+        parts.Add(us.CanSelfInstall
+            ? "支持应用内校验 SHA-256 并自动替换重启"
+            : "当前运行方式（浏览器 / 开发构建）请前往 Release 页面下载");
+        if (rel.PublishedAt is { } d) parts.Add("发布于 " + d.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Invariant));
+        return string.Join(" · ", parts);
     }
 
 }

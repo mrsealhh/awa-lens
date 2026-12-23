@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/AwaLens.Core/AwaLens.Core.csproj" />
     <ProjectReference Include="../../src/AwaLens/AwaLens.csproj" />
     <PackageReference Include="AwAUI.Headless" Version="0.3.8" />

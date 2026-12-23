@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace AwaLens.Core;
@@ -29,6 +30,25 @@ internal static class CsvImportImpl
             Subtitle: label,
             Description: $"来自导入的 {table.Rows.Count} 行 × {table.Columns.Length} 列数据",
             Badge: "导入",
+            Rows: table.Rows.Count,
+            Columns: table.Columns.Length,
+            AccentHex: "#D97706");
+
+        return DatasetBuilder.Build(info, table.Columns, table.Rows, table.ParseWarnings);
+    }
+
+    /// <summary>从工作簿网格行构建导入数据集：复用表头清洗、类型推断、画像、洞察与质量评分。</summary>
+    public static LensDataset ParseRecords(IReadOnlyList<string[]> records, string name, string sourceLabel, string badge)
+    {
+        ParsedTable table = CsvParser.ParseRecords(records, LensCsv.MaxRows);
+        string displayName = string.IsNullOrWhiteSpace(name) ? "我的数据" : name;
+        string label = sourceLabel ?? "";
+        var info = new DatasetInfo(
+            Id: "custom",
+            Name: displayName,
+            Subtitle: label,
+            Description: $"来自导入的 {table.Rows.Count} 行 × {table.Columns.Length} 列数据",
+            Badge: badge,
             Rows: table.Rows.Count,
             Columns: table.Columns.Length,
             AccentHex: "#D97706");

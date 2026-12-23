@@ -8,4 +8,5 @@
 @using AwAUI.Charts
 @using AwaLens
 @using AwaLens.Core
+@using AwaLens.Updates
 @using AwaLens.Components
