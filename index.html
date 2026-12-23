@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F4EE" />
+  <meta name="color-scheme" content="light" />
+  <meta name="description" content="AwaLens · 数据透视镜 —— 本地优先的 CSV 数据体检与透视工作台。把 CSV 拖进来，30 秒看懂一份数据：本地解析、数据零上传、自动体检与洞察、零代码透视与图表。" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AwaLens" />
+  <meta name="application-name" content="AwaLens" />
+  <title>AwaLens · 数据透视镜</title>
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #F7F4EE;
+      --paper-lift: #FFFDF9;
+      --paper-deep: #EFE8DB;
+      --ink: #1B1A17;
+      --ink-soft: #4C473E;
+      --ink-muted: #7C7567;
+      --ink-faint: #9A9284;
+      --amber: #D97706;
+      --amber-ink: #B45309;
+      --teal: #0F766E;
+      --green: #3F7D4E;
+      --red: #B94A3D;
+      --sans: "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Source Han Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--paper);
+      overscroll-behavior: none;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      font-family: var(--sans);
+      color: var(--ink);
+    }
+
+    #app {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+
+    /* ---------------------------------------------------------------------
+       Boot splash: warm-paper ledger sheet shown while the .NET WebAssembly
+       runtime and the CJK font subset are loading. Removed by main.js once
+       AwAUI has presented its first frames.
+       --------------------------------------------------------------------- */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(28px + env(safe-area-inset-top))
+        calc(20px + env(safe-area-inset-right))
+        calc(74px + env(safe-area-inset-bottom))
+        calc(20px + env(safe-area-inset-left));
+      overflow: hidden;
+      text-align: center;
+      color: var(--ink);
+      background:
+        radial-gradient(760px 520px at 8% -8%, rgba(217, 119, 6, 0.16), transparent 64%),
+        radial-gradient(700px 560px at 100% 108%, rgba(15, 118, 110, 0.13), transparent 62%),
+        radial-gradient(520px 420px at 86% 4%, rgba(63, 125, 78, 0.07), transparent 60%),
+        linear-gradient(180deg, #FBF8F2 0%, #F7F4EE 46%, #F0EBE0 100%);
+      transition: opacity 0.42s ease, visibility 0.42s ease;
+    }
+
+    /* Faint ledger dot-grid, fading out toward the edges like a studio cutting mat. */
+    #splash::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(27, 26, 23, 0.16) 1px, transparent 1.35px);
+      background-size: 26px 26px;
+      background-position: center center;
+      -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.4) 46%, transparent 78%);
+      mask-image: radial-gradient(ellipse 68% 62% at 50% 46%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.4) 46%, transparent 78%);
+      opacity: 0.5;
+    }
+
+    /* Hairline "ledger rule" framing the top and bottom of the page. */
+    #splash::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: max(18px, env(safe-area-inset-top));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: min(1120px, calc(100% - 36px));
+      transform: translateX(-50%);
+      border-radius: 26px;
+      border: 1px solid rgba(27, 26, 23, 0.07);
+      pointer-events: none;
+    }
+
+    #splash.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-stage {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 620px;
+    }
+
+    .splash-mark {
+      padding: 7px;
+      margin-bottom: 22px;
+      border-radius: 31px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #F2ECDF 100%);
+      border: 1px solid rgba(27, 26, 23, 0.1);
+      box-shadow:
+        0 30px 58px -30px rgba(27, 26, 23, 0.62),
+        0 6px 16px -8px rgba(27, 26, 23, 0.18),
+        0 1px 0 rgba(255, 255, 255, 0.92) inset;
+    }
+
+    .splash-logo {
+      display: block;
+      width: 88px;
+      height: 88px;
+      border-radius: 24px;
+    }
+
+    .splash-title {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 11px;
+      margin: 0;
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .splash-word {
+      font-size: clamp(31px, 4.6vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .splash-cn {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.44em;
+      padding-left: 0.44em;
+      line-height: 1;
+      color: var(--amber-ink);
+    }
+
+    .splash-cn::before,
+    .splash-cn::after {
+      content: "";
+      width: 20px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(180, 83, 9, 0.55));
+    }
+
+    .splash-cn::after {
+      background: linear-gradient(90deg, rgba(180, 83, 9, 0.55), transparent);
+    }
+
+    .splash-tagline {
+      margin: 21px 0 0;
+      font-size: clamp(14px, 1.6vw, 15.5px);
+      line-height: 1.65;
+      letter-spacing: 0.025em;
+      color: var(--ink-soft);
+    }
+
+    .splash-tagline strong {
+      font-weight: 700;
+      color: var(--amber-ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .splash-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px 10px;
+      max-width: 580px;
+      margin: 27px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .splash-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px 7px 11px;
+      border-radius: 999px;
+      background: rgba(255, 253, 249, 0.84);
+      border: 1px solid rgba(27, 26, 23, 0.09);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.92) inset,
+        0 10px 20px -16px rgba(27, 26, 23, 0.5);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      line-height: 1.35;
+      color: #3B372F;
+      white-space: nowrap;
+    }
+
+    .splash-chip svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .chip-teal svg { color: var(--teal); }
+    .chip-amber svg { color: var(--amber-ink); }
+    .chip-green svg { color: var(--green); }
+
+    .splash-bar {
+      position: relative;
+      width: 212px;
+      height: 4px;
+      margin-top: 34px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(27, 26, 23, 0.09);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .splash-bar > span {
+      display: block;
+      width: 42%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #F3BE74 0%, var(--amber) 55%, #B45309 100%);
+      animation: splash-slide 1.25s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    @keyframes splash-slide {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(340%); }
+    }
+
+    .splash-hint {
+      min-height: 1.65em;
+      margin-top: 13px;
+      max-width: 320px;
+      font-size: 12px;
+      line-height: 1.65;
+      letter-spacing: 0.02em;
+      color: var(--ink-muted);
+    }
+
+    .splash-hint.error {
+      max-width: 440px;
+      font-weight: 500;
+      color: var(--red);
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .splash-retry {
+      display: none;
+      margin-top: 18px;
+      padding: 9px 22px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      box-shadow: 0 12px 24px -14px rgba(27, 26, 23, 0.65);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .splash-retry:hover {
+      background: var(--amber-ink);
+      transform: translateY(-1px);
+    }
+
+    .splash-hint.error + .splash-retry {
+      display: inline-block;
+    }
+
+    .splash-foot {
+      position: absolute;
+      z-index: 1;
+      left: 0;
+      right: 0;
+      bottom: max(38px, calc(30px + env(safe-area-inset-bottom)));
+      padding: 0 16px;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      line-height: 1.5;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+
+    /* ---- Narrow phones (e.g. 390 x 844) ---------------------------------- */
+    @media (max-width: 440px) {
+      #splash::after {
+        border-radius: 22px;
+        width: calc(100% - 24px);
+      }
+
+      .splash-mark {
+        padding: 6px;
+        border-radius: 27px;
+        margin-bottom: 20px;
+      }
+
+      .splash-logo {
+        width: 78px;
+        height: 78px;
+        border-radius: 21px;
+      }
+
+      .splash-cn {
+        font-size: 12px;
+        letter-spacing: 0.36em;
+        padding-left: 0.36em;
+        gap: 9px;
+      }
+
+      .splash-cn::before,
+      .splash-cn::after {
+        width: 14px;
+      }
+
+      .splash-tagline {
+        margin-top: 18px;
+        padding: 0 6px;
+      }
+
+      .splash-chips {
+        max-width: 330px;
+        gap: 7px 8px;
+        margin-top: 23px;
+      }
+
+      .splash-chip {
+        gap: 6px;
+        padding: 6px 12px 6px 10px;
+        font-size: 12px;
+      }
+
+      .splash-bar {
+        width: 188px;
+        margin-top: 30px;
+      }
+
+      .splash-foot {
+        letter-spacing: 0.16em;
+        font-size: 9px;
+      }
+    }
+
+    /* ---- Short viewports (small phones / landscape) ----------------------- */
+    @media (max-height: 660px) {
+      .splash-mark { margin-bottom: 16px; padding: 5px; border-radius: 25px; }
+      .splash-logo { width: 68px; height: 68px; border-radius: 19px; }
+      .splash-tagline { margin-top: 14px; }
+      .splash-chips { margin-top: 16px; }
+      .splash-bar { margin-top: 20px; }
+      .splash-hint { margin-top: 9px; }
+      .splash-foot { bottom: max(28px, calc(22px + env(safe-area-inset-bottom))); }
+    }
+
+    @media (max-height: 540px) {
+      .splash-mark { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-bar > span { animation: none; width: 64%; margin: 0 auto; }
+      #splash { transition: none; }
+      .splash-retry { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="app"></canvas>
+
+  <div id="splash" role="status" aria-live="polite">
+    <div class="splash-stage">
+      <div class="splash-mark">
+        <img class="splash-logo" src="./icons/icon-192.png" width="88" height="88" alt="AwaLens" />
+      </div>
+
+      <h1 class="splash-title">
+        <span class="splash-word">AwaLens</span>
+        <span class="splash-cn">数据透视镜</span>
+      </h1>
+
+      <p class="splash-tagline">把 CSV 拖进来，<strong>30 秒</strong>看懂一份数据</p>
+
+      <ul class="splash-chips" aria-label="核心特性">
+        <li class="splash-chip chip-teal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5C7.9 19.3 5 15.4 5 11V6l7-3z"/><path d="M9 11.6l2.1 2.1 4-4.2"/></svg>
+          <span>本地解析 · 数据零上传</span>
+        </li>
+        <li class="splash-chip chip-amber">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h4.2l2.6-6.2 4.2 12.4 2.6-6.2h5.4"/></svg>
+          <span>自动体检 · 洞察</span>
+        </li>
+        <li class="splash-chip chip-green">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="M8 19.5v-6.2M12 19.5V8.2M16 19.5v-4.2"/></svg>
+          <span>零代码透视 + 图表</span>
+        </li>
+      </ul>
+
+      <div class="splash-bar" aria-hidden="true"><span></span></div>
+      <div class="splash-hint" id="splash-hint">正在加载 WebAssembly 运行时与中文字形…</div>
+      <a class="splash-retry" href="./">重新加载</a>
+    </div>
+
+    <div class="splash-foot">Local-first · Pure C# · AwAUI WebAssembly</div>
+  </div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#F7F4EE;color:#1B1A17;font-family:sans-serif;font-size:15px;line-height:1.7">
+      需要启用 JavaScript 才能运行 AwaLens WebAssembly 版。
+    </div>
+  </noscript>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "AwaLens · 数据透视镜",
+  "short_name": "AwaLens",
+  "description": "本地优先的 CSV 数据体检与透视工作台：把 CSV 拖进来，30 秒看懂一份数据。本地解析、数据零上传、自动体检与洞察、零代码透视与图表。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F4EE",
+  "theme_color": "#F7F4EE",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
