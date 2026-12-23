@@ -3473,3 +3473,193 @@
   }
 }
 
+/* ════════════════════════════════════ 超大样本自适应 / 滚动条 / 元素上限（v1.2.1） ════════════════════════════════════ */
+
+/* 统一细滚动条：浏览器（Chromium）生效，桌面 AwAUI 宿主忽略未知伪元素不影响布局 */
+.side-scroll,
+.content,
+.profile-scroll,
+.pivot-scroll,
+.table-scroll,
+.metric-chips,
+.sim-scroll,
+.trend-legend,
+.filter-chips,
+.picker-pop,
+.release-notes {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  overscroll-behavior: contain;
+}
+
+.side-scroll::-webkit-scrollbar,
+.content::-webkit-scrollbar,
+.profile-scroll::-webkit-scrollbar,
+.pivot-scroll::-webkit-scrollbar,
+.table-scroll::-webkit-scrollbar,
+.metric-chips::-webkit-scrollbar,
+.sim-scroll::-webkit-scrollbar,
+.trend-legend::-webkit-scrollbar,
+.filter-chips::-webkit-scrollbar,
+.picker-pop::-webkit-scrollbar,
+.release-notes::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.side-scroll::-webkit-scrollbar-thumb,
+.content::-webkit-scrollbar-thumb,
+.profile-scroll::-webkit-scrollbar-thumb,
+.pivot-scroll::-webkit-scrollbar-thumb,
+.table-scroll::-webkit-scrollbar-thumb,
+.metric-chips::-webkit-scrollbar-thumb,
+.sim-scroll::-webkit-scrollbar-thumb,
+.trend-legend::-webkit-scrollbar-thumb,
+.filter-chips::-webkit-scrollbar-thumb,
+.picker-pop::-webkit-scrollbar-thumb,
+.release-notes::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 99px;
+}
+
+.side-scroll::-webkit-scrollbar-track,
+.content::-webkit-scrollbar-track,
+.profile-scroll::-webkit-scrollbar-track,
+.pivot-scroll::-webkit-scrollbar-track,
+.table-scroll::-webkit-scrollbar-track,
+.metric-chips::-webkit-scrollbar-track,
+.sim-scroll::-webkit-scrollbar-track,
+.trend-legend::-webkit-scrollbar-track,
+.filter-chips::-webkit-scrollbar-track,
+.picker-pop::-webkit-scrollbar-track,
+.release-notes::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 字段画像：卡片网格限高滚动，避免上百列把页面无限拉长 */
+.profile-scroll {
+  max-height: 560px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: -2px -8px -6px -2px;
+  padding: 2px 8px 6px 2px;
+}
+
+.profile-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px dashed var(--line-strong);
+  background: var(--card-bg-2);
+}
+
+.profile-more-info {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted-ink);
+}
+
+/* 透视表：纵横向双滚动 + 表头吸附；TopN 30 或列维度 24 列不再撑高整页 */
+.pivot-scroll {
+  max-height: 520px;
+  overflow: auto;
+  padding-bottom: 6px;
+}
+
+.pivot-scroll .pv-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--card-bg);
+  box-shadow: 0 1px 0 var(--line-strong);
+}
+
+/* 图表卡片：固定上限，防止 AwAUI 图表自带图例把卡片撑得过高 */
+.chart-card {
+  min-height: 0;
+}
+
+.chart-body {
+  max-height: 400px;
+  overflow: hidden;
+}
+
+/* 趋势指标筛选：单行横向滚动，代替无限换行挤压图表 */
+.trend-metrics-row {
+  align-items: flex-start;
+}
+
+.metric-chips {
+  flex: 1 1 260px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 6px;
+}
+
+.metric-chip {
+  flex: 0 0 auto;
+}
+
+.metric-chips::-webkit-scrollbar {
+  height: 6px;
+}
+
+/* 趋势图例 / 形态重合度卡片：数量上限之外再加滚动保护 */
+.trend-legend {
+  max-height: 72px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  justify-content: flex-start;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.sim-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  margin-right: -6px;
+}
+
+/* 筛选芯片：最多三行，超出纵向滚动，不再挤占表格 / 趋势图表首屏 */
+.filter-chips {
+  max-height: 68px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+}
+
+/* 数据表：固定可视高度 + 表头吸附，50 行分页不再把页面拉成超长滚动 */
+.table-card {
+  overflow: hidden;
+}
+
+.table-scroll {
+  max-height: 560px;
+  overflow: auto;
+}
+
+.table-scroll .dt-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper-2);
+}
+
+@media (max-width: 1180px) {
+  .profile-scroll { max-height: 480px; }
+  .pivot-scroll { max-height: 460px; }
+  .table-scroll { max-height: 480px; }
+  .sim-scroll { max-height: 380px; }
+}
+
+

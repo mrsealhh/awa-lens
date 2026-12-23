@@ -40,7 +40,7 @@ public sealed class UpdateServiceTests
         Assert.Equal(UpdatePhase.Available, status.Phase);
         Assert.True(status.UpdateAvailable);
         Assert.False(status.Skipped);
-        Assert.Equal("1.2.0", status.CurrentVersion);
+        Assert.Equal("1.2.1", status.CurrentVersion);
         Assert.True(status.CanSelfInstall);
         Assert.Equal(T0, status.LastCheckedAt!.Value);
         Assert.NotNull(status.Latest);
@@ -60,7 +60,7 @@ public sealed class UpdateServiceTests
         Assert.Equal(SumsUrl, status.Latest.ChecksumsAsset.DownloadUrl);
 
         Assert.Contains(handler.Urls, u => u == UpdateService.LatestReleaseApiUrl);
-        Assert.Contains("AwaLens/1.2.0", handler.UserAgents);
+        Assert.Contains("AwaLens/1.2.1", handler.UserAgents);
         Assert.Contains("application/vnd.github+json", handler.Accepts);
     }
 

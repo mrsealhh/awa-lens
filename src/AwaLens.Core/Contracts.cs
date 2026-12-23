@@ -207,6 +207,9 @@ public sealed class PivotResult
     public int GroupCount { get; init; }
     public int TruncatedRows { get; init; }
 
+    /// <summary>列维度超过上限被折叠的列数（0 表示未折叠）。</summary>
+    public int TruncatedColumns { get; init; }
+
     /// <summary>命中的筛选后行数。</summary>
     public int FilteredRowCount { get; init; }
 }

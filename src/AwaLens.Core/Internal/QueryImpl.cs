@@ -7,6 +7,8 @@ namespace AwaLens.Core;
 
 internal static class QueryImpl
 {
+    private const int MaxPivotColumns = 24;
+
     private static readonly string[] MeasurePreferred =
     [
         "销售额", "MRR", "金额", "收入", "营收", "利润", "数量", "单价", "最高温", "最低温",
@@ -365,15 +367,25 @@ internal static class QueryImpl
         if (rowIsDate) selectedRowKeys.Sort(StringComparer.Ordinal);
 
         var columnKeys = new List<string>();
+        int truncatedColumns = 0;
         if (colIdx < 0)
         {
             columnKeys.Add("");
         }
         else
         {
-            columnKeys.AddRange(colAgg.Keys);
-            if (colIsDate) columnKeys.Sort(StringComparer.Ordinal);
-            else columnKeys.Sort((a, b) => CompareAggDesc(colAgg[a].Value(aggregate, countMode), colAgg[b].Value(aggregate, countMode), a, b));
+            var allColKeys = new List<string>(colAgg.Keys);
+            if (colIsDate) allColKeys.Sort(StringComparer.Ordinal);
+            else allColKeys.Sort((a, b) => CompareAggDesc(colAgg[a].Value(aggregate, countMode), colAgg[b].Value(aggregate, countMode), a, b));
+            if (allColKeys.Count > MaxPivotColumns)
+            {
+                columnKeys.AddRange(allColKeys.GetRange(0, MaxPivotColumns));
+                truncatedColumns = allColKeys.Count - MaxPivotColumns;
+            }
+            else
+            {
+                columnKeys.AddRange(allColKeys);
+            }
         }
 
         var values = new List<IReadOnlyList<double?>>(selectedRowKeys.Count);
@@ -422,6 +434,7 @@ internal static class QueryImpl
             MaxCell = maxCell,
             GroupCount = groupCount,
             TruncatedRows = groupCount - selectedRowKeys.Count,
+            TruncatedColumns = truncatedColumns,
             FilteredRowCount = indices.Count,
         };
     }

@@ -76,7 +76,7 @@ public sealed partial class LensStore : IDisposable
     const string PrefViews = "awalens.views.v1";
 
     public const int TablePageSize = 50;
-    public const string AppVersion = "1.2.0";
+    public const string AppVersion = "1.2.1";
 
     /// <summary>最近一次导入（文本或 Excel）的解析耗时展示，如「解析 37 ms」。</summary>
     public State<string> ParsePerf { get; } = new(string.Empty);

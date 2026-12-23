@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Product>AwaLens</Product>
     <AssemblyTitle>AwaLens · 数据透视镜</AssemblyTitle>
     </PropertyGroup>

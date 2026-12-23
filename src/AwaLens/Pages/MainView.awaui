@@ -286,55 +286,75 @@
                             <text class="section-note">每列的类型、分布、缺失与质量标记一目了然</text>
                         </div>
 
-                        <div class="profile-grid">
-                            @foreach (var p in Store.Profiles)
-                            {
-                                <div @key="p.Index" class="profile-card">
-                                    <div class="profile-head">
-                                        <div class="profile-name-wrap">
-                                            <span class="profile-name">@p.Name</span>
-                                            <span class="@KindClass(p.Kind)">@LensText.KindLabel(p.Kind)</span>
+                        <div class="profile-scroll">
+                            <div class="profile-grid">
+                                @foreach (var p in VisibleProfiles())
+                                {
+                                    <div @key="p.Index" class="profile-card">
+                                        <div class="profile-head">
+                                            <div class="profile-name-wrap">
+                                                <span class="profile-name">@p.Name</span>
+                                                <span class="@KindClass(p.Kind)">@LensText.KindLabel(p.Kind)</span>
+                                            </div>
+                                            <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="用这一列添加筛选" aria-label="用这一列添加筛选" @onclick="() => Store.StartFilterFor(p.Name)">
+                                                <AppIcon Name="filter" Class="ic-xs" />
+                                            </div>
                                         </div>
-                                        <div class="icon-btn icon-btn-xs" role="button" tabindex="0" title="用这一列添加筛选" aria-label="用这一列添加筛选" @onclick="() => Store.StartFilterFor(p.Name)">
-                                            <AppIcon Name="filter" Class="ic-xs" />
-                                        </div>
-                                    </div>
-                                    <div class="histo">
-                                        @for (int hi = 0; hi < p.Histogram.Count; hi++)
-                                        {
-                                            <span @key="hi" class="histo-bar" style="@HistoStyle(p.Histogram[hi], hi)"></span>
-                                        }
-                                    </div>
-                                    <div class="profile-stats">
-                                        @if (!string.IsNullOrEmpty(p.RangeText))
-                                        {
-                                            <div class="stat-line"><text class="stat-k">范围</text><text class="stat-v">@p.RangeText</text></div>
-                                        }
-                                        @if (!string.IsNullOrEmpty(p.StatsText))
-                                        {
-                                            <div class="stat-line"><text class="stat-k">@StatsKey(p)</text><text class="stat-v">@p.StatsText</text></div>
-                                        }
-                                        <div class="stat-line">
-                                            <text class="stat-k">唯一值</text>
-                                            <text class="stat-v">@p.UniqueCount.ToString("N0", Invariant)</text>
-                                        </div>
-                                        <div class="stat-line">
-                                            <text class="stat-k">缺失</text>
-                                            <text class="@(p.MissingCount == 0 ? "stat-v stat-ok" : "stat-v stat-warn")">@(p.MissingCount == 0 ? "无" : LensText.Percent(p.MissingRate) + " · " + p.MissingCount + " 个")</text>
-                                        </div>
-                                    </div>
-                                    @if (p.Flags.Count > 0)
-                                    {
-                                        <div class="flag-row">
-                                            @foreach (var fl in p.Flags)
+                                        <div class="histo">
+                                            @for (int hi = 0; hi < p.Histogram.Count; hi++)
                                             {
-                                                <span @key="fl" class="flag-chip">@fl</span>
+                                                <span @key="hi" class="histo-bar" style="@HistoStyle(p.Histogram[hi], hi)"></span>
                                             }
                                         </div>
-                                    }
-                                </div>
-                            }
+                                        <div class="profile-stats">
+                                            @if (!string.IsNullOrEmpty(p.RangeText))
+                                            {
+                                                <div class="stat-line"><text class="stat-k">范围</text><text class="stat-v">@p.RangeText</text></div>
+                                            }
+                                            @if (!string.IsNullOrEmpty(p.StatsText))
+                                            {
+                                                <div class="stat-line"><text class="stat-k">@StatsKey(p)</text><text class="stat-v">@p.StatsText</text></div>
+                                            }
+                                            <div class="stat-line">
+                                                <text class="stat-k">唯一值</text>
+                                                <text class="stat-v">@p.UniqueCount.ToString("N0", Invariant)</text>
+                                            </div>
+                                            <div class="stat-line">
+                                                <text class="stat-k">缺失</text>
+                                                <text class="@(p.MissingCount == 0 ? "stat-v stat-ok" : "stat-v stat-warn")">@(p.MissingCount == 0 ? "无" : LensText.Percent(p.MissingRate) + " · " + p.MissingCount + " 个")</text>
+                                            </div>
+                                        </div>
+                                        @if (p.Flags.Count > 0)
+                                        {
+                                            <div class="flag-row">
+                                                @foreach (var fl in p.Flags)
+                                                {
+                                                    <span @key="fl" class="flag-chip">@fl</span>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
                         </div>
+                        @if (Store.Profiles.Count > ProfilePageSize)
+                        {
+                            <div class="profile-more">
+                                <text class="profile-more-info">@ProfileMoreText()</text>
+                                @if (ProfileLimit < Store.Profiles.Count && ProfileLimit < ProfileMaxRender)
+                                {
+                                    <div class="btn btn-outline btn-sm" role="button" tabindex="0" @onclick="ShowMoreProfiles">
+                                        <AppIcon Name="plus" Class="ic-xs" /><text>@ProfileMoreButtonText()</text>
+                                    </div>
+                                }
+                                @if (ProfileLimit > ProfilePageSize)
+                                {
+                                    <div class="btn btn-ghost btn-sm" role="button" tabindex="0" @onclick="CollapseProfiles">
+                                        <text>收起字段画像</text>
+                                    </div>
+                                }
+                            </div>
+                        }
                     </div>
                 }
                 else if (CurrentTab == LensTab.Table)
@@ -362,6 +382,7 @@
                         </div>
 
                         <div class="table-card">
+                            <div class="table-scroll">
                             <div class="dt-head">
                                 <div class="dt-cell dt-idx"><text>#</text></div>
                                 @foreach (var col in columns)
@@ -403,6 +424,7 @@
                                     </div>
                                 }
                             }
+                            </div>
 
                             <div class="table-foot">
                                 <text class="foot-info">@TableFootText(page)</text>
@@ -621,11 +643,11 @@
                                         }
                                         else if (Store.Chart.Value == ChartKind.Line)
                                         {
-                                            <LineChart Series="@BuildLineSeries(pv)" XLabels="@pv.RowKeys" Width="620" Height="320" Smooth="false" ShowGridLines="true" ShowCrosshair="true" UsePortalTooltip="true" />
+                                            <LineChart Series="@BuildLineSeries(pv)" XLabels="@ChartCategories(pv)" Width="620" Height="320" Smooth="false" ShowGridLines="true" ShowCrosshair="true" UsePortalTooltip="true" />
                                         }
                                         else
                                         {
-                                            <BarChart Series="@BuildBarSeries(pv)" Categories="@pv.RowKeys" Width="620" Height="320" ShowGridLines="true" ShowValueLabels="false" UsePortalTooltip="true" CornerRadius="3f" />
+                                            <BarChart Series="@BuildBarSeries(pv)" Categories="@ChartCategories(pv)" Width="620" Height="320" ShowGridLines="true" ShowValueLabels="false" UsePortalTooltip="true" CornerRadius="3f" />
                                         }
                                     </div>
                                     <div class="chart-foot">
@@ -978,6 +1000,7 @@
                                         <span class="sim-overall-dot"></span>
                                         <text>@tr.OverallText</text>
                                     </div>
+                                    <div class="sim-scroll">
                                     <div class="sim-grid">
                                         @foreach (var s in tr.Similarities)
                                         {
@@ -1001,6 +1024,7 @@
                                                 <div class="sim-foot">@s.Detail · @s.SampleCount 个对齐点</div>
                                             </div>
                                         }
+                                    </div>
                                     </div>
                                 }
                             </div>
@@ -1256,10 +1280,16 @@
     [State] bool _updateOpen;
     [State] UpdateStatus _updateState = null!;
     [State] UpdatePromoInfo _promoInfo = null!;
+    [State] int _profileLimit = ProfilePageSize;
 
     static readonly IReadOnlyList<DatasetInfo> Samples = LensCatalog.Samples;
     static readonly IReadOnlyList<ChartKind> ChartKinds = [ChartKind.Bar, ChartKind.Line, ChartKind.Pie];
     static readonly IReadOnlyList<int> TopNs = [5, 8, 12, 16, 20, 30];
+    const int ProfilePageSize = 15;
+    const int ProfileMaxRender = 60;
+    const int ChartMaxSeries = 8;
+    const int ChartMaxCategories = 12;
+    const int ChartMaxSlices = 8;
     static readonly IReadOnlyList<DateGrain> RowGrains = [DateGrain.Month, DateGrain.Week, DateGrain.Day];
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -1438,6 +1468,42 @@
         if (p.IsNumeric) return "统计";
         if (p.IsDate) return "覆盖";
         return "取值";
+    }
+
+    // ------------------------------------------------------------------ adaptive profile caps
+
+    IReadOnlyList<ColumnProfile> VisibleProfiles()
+    {
+        int total = Store.Profiles.Count;
+        int take = Math.Min(Math.Clamp(ProfileLimit, ProfilePageSize, ProfileMaxRender), total);
+        if (total <= take) return Store.Profiles;
+        var list = new List<ColumnProfile>(take);
+        for (int i = 0; i < take; i++) list.Add(Store.Profiles[i]);
+        return list;
+    }
+
+    void ShowMoreProfiles()
+    {
+        int cap = Math.Min(ProfileMaxRender, Store.Profiles.Count);
+        ProfileLimit = Math.Min(ProfileLimit + ProfilePageSize, cap);
+    }
+
+    void CollapseProfiles() => ProfileLimit = ProfilePageSize;
+
+    string ProfileMoreText()
+    {
+        int total = Store.Profiles.Count;
+        int shown = Math.Min(ProfileLimit, Math.Min(ProfileMaxRender, total));
+        if (total <= ProfileMaxRender) return $"已显示 {shown} / {total} 列 · 表格区域可滚动查看";
+        return $"共 {total} 列 · 已按超大样本优化，最多渲染前 {ProfileMaxRender} 列画像（其余列可在数据表与导出中查看）";
+    }
+
+    string ProfileMoreButtonText()
+    {
+        int total = Store.Profiles.Count;
+        int shown = Math.Min(ProfileLimit, Math.Min(ProfileMaxRender, total));
+        int add = Math.Min(ProfilePageSize, Math.Max(0, Math.Min(ProfileMaxRender, total) - shown));
+        return $"再显示 {add} 列";
     }
 
     string HistoStyle(double height, int index)
@@ -1739,6 +1805,7 @@
         if (pv.FilteredRowCount == 0) return "没有符合条件的数据行。";
         string baseNote = $"基于 {pv.FilteredRowCount.ToString("N0", Invariant)} 行 · 共 {pv.GroupCount} 个分组";
         if (pv.TruncatedRows > 0) baseNote += $" · 仅显示 Top {pv.RowKeys.Count}，其余 {pv.TruncatedRows} 组已折叠";
+        if (pv.TruncatedColumns > 0) baseNote += $" · 列维度仅显示前 {pv.ColumnKeys.Count} 列，其余 {pv.TruncatedColumns} 列已折叠（可加筛选缩小列维度）";
         if (!pv.HasColumnSplit) baseNote += " · 列维度未拆分，度量汇总为单列";
         if (!string.IsNullOrEmpty(Store.PivotPerf.Value)) baseNote += " · 透视" + Store.PivotPerf.Value;
         return baseNote;
@@ -1764,10 +1831,34 @@
 
     string ChartFoot(PivotResult pv)
     {
-        if (Store.Chart.Value == ChartKind.Pie) return $"合计 {Store.FormatMeasure(pv.GrandTotal)}，仅展示正数合计的行";
-        return pv.HasColumnSplit
+        string foot;
+        if (Store.Chart.Value == ChartKind.Pie)
+        {
+            foot = $"合计 {Store.FormatMeasure(pv.GrandTotal)}，仅展示正数合计的行";
+            int positive = 0;
+            for (int r = 0; r < pv.RowKeys.Count; r++)
+            {
+                double v = r < pv.RowTotals.Count ? pv.RowTotals[r] : 0;
+                if (v > 0) positive++;
+            }
+            if (positive > ChartMaxSlices) foot += $" · 其余 {positive - ChartMaxSlices} 项已合并为「其他」";
+            return foot;
+        }
+        foot = pv.HasColumnSplit
             ? $"系列 = {pv.Config.ColumnColumn}，共 {pv.ColumnKeys.Count} 个系列，缺失格按 0 显示"
             : $"系列 = {LensText.AggregateLabel(pv.Config.Aggregate)} {pv.Config.MeasureColumn}，缺失格按 0 显示";
+        if (pv.RowKeys.Count > ChartMaxCategories) foot += $" · 图表仅展示前 {ChartMaxCategories} 个分类（表格含全部 {pv.RowKeys.Count} 行）";
+        if (pv.ColumnKeys.Count > ChartMaxSeries) foot += $" · 图表仅展示前 {ChartMaxSeries} 个系列（共 {pv.ColumnKeys.Count} 个）";
+        return foot;
+    }
+
+    IReadOnlyList<string> ChartCategories(PivotResult pv)
+    {
+        int count = Math.Min(pv.RowKeys.Count, ChartMaxCategories);
+        if (count == pv.RowKeys.Count) return pv.RowKeys;
+        var list = new List<string>(count);
+        for (int i = 0; i < count; i++) list.Add(pv.RowKeys[i]);
+        return list;
     }
 
     static string ChartKindLabel(ChartKind kind) => kind switch
@@ -1784,22 +1875,35 @@
 
     IReadOnlyList<PieSlice> BuildPieSlices(PivotResult pv)
     {
-        var list = new List<PieSlice>(pv.RowKeys.Count);
+        var positives = new List<PieSlice>(pv.RowKeys.Count);
         for (int r = 0; r < pv.RowKeys.Count; r++)
         {
             double v = r < pv.RowTotals.Count ? pv.RowTotals[r] : 0;
-            if (v > 0) list.Add(new PieSlice(pv.RowKeys[r], v, SeriesColor(r)));
+            if (v > 0) positives.Add(new PieSlice(pv.RowKeys[r], v, SeriesColor(r)));
         }
+        if (positives.Count <= ChartMaxSlices) return positives;
+        var sorted = new List<PieSlice>(positives);
+        sorted.Sort((a, b) => b.Value.CompareTo(a.Value));
+        var list = new List<PieSlice>(ChartMaxSlices + 1);
+        double rest = 0;
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            if (i < ChartMaxSlices) list.Add(sorted[i]);
+            else rest += sorted[i].Value;
+        }
+        if (rest > 0) list.Add(new PieSlice("其他", rest, SeriesColor(7)));
         return list;
     }
 
     IReadOnlyList<ChartSeries> BuildBarSeries(PivotResult pv)
     {
-        var series = new List<ChartSeries>(pv.ColumnKeys.Count);
-        for (int c = 0; c < pv.ColumnKeys.Count; c++)
+        int colCount = Math.Min(pv.ColumnKeys.Count, ChartMaxSeries);
+        int rowCount = Math.Min(pv.RowKeys.Count, ChartMaxCategories);
+        var series = new List<ChartSeries>(colCount);
+        for (int c = 0; c < colCount; c++)
         {
-            var values = new List<double>(pv.RowKeys.Count);
-            for (int r = 0; r < pv.RowKeys.Count; r++)
+            var values = new List<double>(rowCount);
+            for (int r = 0; r < rowCount; r++)
             {
                 double? v = c < pv.Values[r].Count ? pv.Values[r][c] : null;
                 values.Add(v ?? 0);
@@ -1812,12 +1916,14 @@
 
     IReadOnlyList<ChartSeries> BuildLineSeries(PivotResult pv)
     {
-        var series = new List<ChartSeries>(pv.ColumnKeys.Count);
+        int colCount = Math.Min(pv.ColumnKeys.Count, ChartMaxSeries);
+        int rowCount = Math.Min(pv.RowKeys.Count, ChartMaxCategories);
+        var series = new List<ChartSeries>(colCount);
         bool single = !pv.HasColumnSplit;
-        for (int c = 0; c < pv.ColumnKeys.Count; c++)
+        for (int c = 0; c < colCount; c++)
         {
-            var values = new List<double>(pv.RowKeys.Count);
-            for (int r = 0; r < pv.RowKeys.Count; r++)
+            var values = new List<double>(rowCount);
+            for (int r = 0; r < rowCount; r++)
             {
                 double? v = c < pv.Values[r].Count ? pv.Values[r][c] : null;
                 values.Add(v ?? 0);
@@ -1828,7 +1934,7 @@
                 StrokeWidth = 2.4f,
                 ShowArea = single,
                 AreaOpacity = 0.16f,
-                ShowMarkers = pv.RowKeys.Count <= 14,
+                ShowMarkers = rowCount <= 14,
                 MarkerRadius = 3.2f,
             });
         }

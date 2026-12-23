@@ -13,15 +13,15 @@
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20%2F%20C%2314-512bd4?style=flat-square" />
   <img alt="AwAUI" src="https://img.shields.io/badge/AwAUI-0.3.8-1b6fc9?style=flat-square" />
   <img alt="platform" src="https://img.shields.io/badge/platform-Desktop%20%7C%20WebAssembly-0f766e?style=flat-square" />
-  <img alt="tests" src="https://img.shields.io/badge/tests-320%20core%20%2B%2084%20UI-22a06b?style=flat-square" />
-  <img alt="NativeAOT" src="https://img.shields.io/badge/NativeAOT-19.79%20MB-d97706?style=flat-square" />
+  <img alt="tests" src="https://img.shields.io/badge/tests-325%20core%20%2B%2090%20UI-22a06b?style=flat-square" />
+  <img alt="NativeAOT" src="https://img.shields.io/badge/NativeAOT-19.81%20MB-d97706?style=flat-square" />
   <img alt="license" src="https://img.shields.io/badge/license-MIT-f0a24a?style=flat-square" />
 </p>
 
 > 🌐 **在线试玩（免安装，数据只在你的浏览器里处理）**：<https://mrsealhh.github.io/awa-lens/>
 > 📈 **在线直看趋势对比**：<https://mrsealhh.github.io/awa-lens/?sample=live&tab=trend&trendDays=1&light=1>
 > ⬇️ **Windows 便携版（NativeAOT 单文件，约 19.8 MB，免安装）**：<https://github.com/mrsealhh/awa-lens/releases/latest/download/AwaLens.exe>
-> 🏆 参赛作品 · **AwAUI 24 小时 AI 造物赛**（2026-12-23 ~ 12-24）· 当前 **v1.2.0**
+> 🏆 参赛作品 · **AwAUI 24 小时 AI 造物赛**（2026-12-23 ~ 12-24）· 当前 **v1.2.1**
 
 ![AwaLens 桌面端 · 总览（数据体检报告）](docs/assets/screenshot-overview-light.png)
 
@@ -36,6 +36,13 @@
 5. **筛选、搜索与导出** —— 按列构建条件筛选（AND 组合），数据表支持排序、全列搜索与分页；筛选后的原始数据或透视结果可一键导出 CSV / JSON / TSV。
 
 它不是静态效果图，也不是 WebView 套壳：同一份 **纯 C# 共享 UI 核心** 同时驱动 **Windows 桌面端（NativeAOT 单文件）** 与 **浏览器端（WebAssembly）**，两边功能一致、界面一致。所有解析、统计、图表都在本地完成，**不上传任何数据**；唯一的对外网络访问是 v1.2 的「检查更新 / 获取 GitHub 星标数」（可在「关于与更新」关闭自动检查，分析过程本身零网络请求）。
+
+### v1.2.1 重点更新（超大样本自适应）
+
+- **字段画像上限 + 滚动**：总览页字段画像默认展示前 15 张卡片，区域限高 560px 纵向滚动，可每次「再显示 15 列」最多渲染 60 张；超过 60 列提示其余列可在数据表 / 导出中查看，切换数据集自动收敛。
+- **透视列维度硬上限**：Core 对列维度限制最多 24 列（非日期按聚合值 Top 24、日期按时间前 24 列），新增 `PivotResult.TruncatedColumns` 并在透视备注说明折叠数量；避免上万个列键造成结果矩阵内存与渲染爆炸。
+- **图表元素上限**：柱状 / 折线最多 8 个系列、12 个分类；环形图保留前 8 个正值切片，其余合并为「其他」；图注写明截断数量，透视表仍展示全部 Top N 行与 24 列。
+- **滚动条适配**：透视表限高 520px 双向滚动 + 表头吸附；数据表 50 行分页限高 560px 内部滚动 + 表头吸附；筛选芯片最多 3 行纵向滚动；趋势指标芯片单行横向滚动；趋势图例 72px、形态重合度卡片 440px 滚动；侧栏 / 主内容 / 弹层统一细滚动条样式。
 
 ### v1.2 重点更新（产品化冲刺）
 
@@ -119,7 +126,7 @@
 2. 桌面入口以 `EmbeddedResource` 内嵌字体，并在 `AwAppBuilder` 启动时 `ConfigureFonts(fonts => fonts.Register(FontSource.FromMemory(...)))` 注册为 `Noto Sans SC`；CSS 字体栈首项即为 `"Noto Sans SC"`，Windows / macOS / Linux 桌面端都会优先命中。
 3. `Application.ConfigureMainWindow` 增加 `options.TextAntialiasing = TextAntialiasingMode.Auto`，让平台选择最清晰的字形抗锯齿策略（Windows 走 ClearType）。
 
-**验证**：Windows 11 @125% DPI 实测截图，桌面端 11–12px 辅助文字的字重、对比度、清晰度与浏览器端一致（上表全部桌面截图为修复后重新采集）；AOT 体积从 12.12 MB → 14.71 MB（v1.1 加入字体）→ 19.79 MB（v1.2 加入 Excel 解析、更新与推广模块）。其他平台说明：macOS / Linux 桌面宿主共用同一 `ConfigureFonts` 路径，理论上同样命中内嵌字体，但本次未在实机验证；浏览器端原本就使用同一份 Noto Sans SC Medium，无变化。
+**验证**：Windows 11 @125% DPI 实测截图，桌面端 11–12px 辅助文字的字重、对比度、清晰度与浏览器端一致（上表全部桌面截图为修复后重新采集）；AOT 体积从 12.12 MB → 14.71 MB（v1.1 加入字体）→ 19.79 MB（v1.2 加入 Excel 解析、更新与推广模块）→ 19.81 MB（v1.2.1 加入超大样本自适应上限与滚动容器）。其他平台说明：macOS / Linux 桌面宿主共用同一 `ConfigureFonts` 路径，理论上同样命中内嵌字体，但本次未在实机验证；浏览器端原本就使用同一份 Noto Sans SC Medium，无变化。
 
 ## 功能一览
 
@@ -206,8 +213,8 @@ dotnet test tests/AwaLens.CoreTests/AwaLens.CoreTests.csproj -c Release
 dotnet test tests/AwaLens.Tests/AwaLens.Tests.csproj -c Release
 ```
 
-- **Core 测试 320 通过**：CSV 解析、类型推断、列画像、质量分、洞察、过滤、透视、导出、示例数据、时间序列 74 项、性能（12 万行 × 4 列 ≈ 610 ms）；v1.2 新增 **Excel 导入 52 项**（含 21 份真实 `.xlsx / .xls` 夹具）：格式识别（含改扩展名）、CSV/TSV 解码、XLSX 类型 / 共享与内联字符串 / 公式缓存 / 稀疏列 / 合并单元格 / 自定义日期样式 / 1900 与 1904 日期系统 / 多表与隐藏表 / 非标准工作簿路径 / 空表 · 损坏 · 缺 workbook 错误、XLS CFB + BIFF8（mini-stream、SST + CONTINUE 长字符串、RK/MULRK、FORMULA 数值/字符串/布尔缓存、日期格式、多表与隐藏表、BIFF5/加密友好提示）、端到端质量分与 2,000 行 XLSX 性能门禁。
-- **无头 UI 测试 84 通过**（`AwAUI.Headless` + xUnit）：原有 16 条基础交互 + 7 条趋势对比 + 9 条产品化（性能展示、`ImportBytes` CSV / 真实 XLSX 解析、含趋势配置的保存视图、顶栏 / 侧栏保存入口、导入弹窗格式文案、关于与更新弹窗、GitHub 假数据检查 / 跳过 / 取消跳过）+ **52 条更新服务测试**（SemVer 比较、跳过版本、自动检查、API 403/500/坏 JSON、HTTPS 与域名校验、大小上限、digest 与 SHA256SUMS 校验、下载进度、安装成功 / 失败、推广星标解析与缓存、异常不抛出）。
+- **Core 测试 325 通过**：CSV 解析、类型推断、列画像、质量分、洞察、过滤、透视、导出、示例数据、时间序列 74 项、性能（12 万行 × 4 列 ≈ 610 ms）；v1.2 新增 **Excel 导入 52 项**（含 21 份真实 `.xlsx / .xls` 夹具）：格式识别（含改扩展名）、CSV/TSV 解码、XLSX 类型 / 共享与内联字符串 / 公式缓存 / 稀疏列 / 合并单元格 / 自定义日期样式 / 1900 与 1904 日期系统 / 多表与隐藏表 / 非标准工作簿路径 / 空表 · 损坏 · 缺 workbook 错误、XLS CFB + BIFF8（mini-stream、SST + CONTINUE 长字符串、RK/MULRK、FORMULA 数值/字符串/布尔缓存、日期格式、多表与隐藏表、BIFF5/加密友好提示）、端到端质量分与 2,000 行 XLSX 性能门禁。
+- **无头 UI 测试 90 通过**（`AwAUI.Headless` + xUnit）：原有 16 条基础交互 + 7 条趋势对比 + 9 条产品化（性能展示、`ImportBytes` CSV / 真实 XLSX 解析、含趋势配置的保存视图、顶栏 / 侧栏保存入口、导入弹窗格式文案、关于与更新弹窗、GitHub 假数据检查 / 跳过 / 取消跳过）+ **52 条更新服务测试**（SemVer 比较、跳过版本、自动检查、API 403/500/坏 JSON、HTTPS 与域名校验、大小上限、digest 与 SHA256SUMS 校验、下载进度、安装成功 / 失败、推广星标解析与缓存、异常不抛出）+ **6 条超大样本自适应测试**（字段画像 15→60 分页与收起、数据表 50 行滚动容器、透视 24 列折叠与图表 8 系列 / 12 分类 / 环形图合并「其他」提示、24 列边界、趋势滚动容器、筛选芯片区域）。
 
 ### 4. 目录结构
 
@@ -227,8 +234,8 @@ awa-lens/
 │  │                            Updates/DesktopUpdateInstaller.cs PowerShell 替换助手）
 │  └─ AwaLens.Browser/          WebAssembly 宿主（AwAUI.Browser.App + wwwroot 启动页 / 字体子集）
 ├─ tests/
-│  ├─ AwaLens.CoreTests/        320 条核心单元 / 性能测试（TimeSeriesTests、Workbook*Tests、Fixtures/）
-│  └─ AwaLens.Tests/            84 条无头 UI / 更新服务测试（MainViewTests、TrendTests、ProductTests、UpdateServiceTests）
+│  ├─ AwaLens.CoreTests/        325 条核心单元 / 性能测试（TimeSeriesTests、Workbook*Tests、PivotAdaptiveTests、Fixtures/）
+│  └─ AwaLens.Tests/            90 条无头 UI / 更新服务 / 自适应测试（MainViewTests、TrendTests、ProductTests、UpdateServiceTests、AdaptiveTests）
 ├─ tools/                       make_icon.py、subset_font.py（双端字体）、gen_samples.py、screenshot-desktop.ps1
 ├─ scripts/                     deploy-browser.ps1、release-desktop.ps1
 ├─ docs/assets/                 README 截图与图标
@@ -271,7 +278,7 @@ awa-lens/
 - **单一事实来源**：筛选后的行、透视矩阵、分页切片、趋势快照与图表系列都由 `LensStore` 状态与方法计算；`MainView` 只做声明式渲染。
 - **趋势引擎**：`TimeSeriesSource.TryBuild` 一次解析时间列与数值列并排序存为平行数组；`Query` 二分定位窗口 → 选粒度（Auto 从最小时间步推导最细粒度，再按桶数上限自动粗化）→ 连续桶聚合；`ComparePeriods` 用同一套分桶对每个时段做相对位置或按自然相位（时 / 月-日 / 月）重分桶；所有重合度基于去量纲形态，量纲不同的指标也能比较。
 - **响应式要点**：`.awaui` 组件内 `[State]` 字段通过生成属性驱动重绘（注意使用生成的 PascalCase 属性而不是下划线字段）；跨多次写入用 `Reactive.Batch` 合并；循环渲染统一稳定 `@key`；图表数据按视窗切片，避免整表重建。
-- **NativeAOT / WASM 友好**：核心不使用反射 / 动态类型 / JSON 序列化器（导出 JSON 为手写格式化），UI 无运行时 XAML 解析；Excel 解析、时间序列、更新状态机全部纯 BCL 实现；桌面端最终单文件 **19.79 MB**（含 2.18 MB 字体 + 工作簿 / 更新模块）。
+- **NativeAOT / WASM 友好**：核心不使用反射 / 动态类型 / JSON 序列化器（导出 JSON 为手写格式化），UI 无运行时 XAML 解析；Excel 解析、时间序列、更新状态机全部纯 BCL 实现；桌面端最终单文件 **19.81 MB**（含 2.18 MB 字体 + 工作簿 / 更新模块 + 自适应上限）。
 - **更新链路**：`Updates/UpdateService.cs`（共享状态机：检查 / 跳过 / 下载 / 校验 / 安装）+ `IUpdateInstaller` 平台接口；桌面端 `DesktopUpdateInstaller` 生成纯 ASCII PowerShell 替换助手；浏览器端 `null` 安装器只做检查与引导。更新检查直连 GitHub API，未配置 `UpdateHost` 的 Headless 测试不发起任何网络请求。
 - **零网络**：应用不包含任何 HTTP 调用；浏览器端字体、图标、脚本全部本地打包。
 
@@ -281,7 +288,7 @@ awa-lens/
 - **`AwAUI.Tailwind` + CSS 变量主题**：`Styles/app.css` 以 `@import "tailwindcss"` 与 `@theme inline` 接入，自定义设计系统与响应式规则；深浅主题通过根节点 CSS 变量整组切换。
 - **字体 API**：`AwAppBuilder.ConfigureFonts(fonts => fonts.Register(FontSource.FromMemory(...)))`（桌面）+ 浏览器 `UseFallbackFont`，双端统一字体；`TextAntialiasingMode.Auto`。
 - **跨平台双端**：`AwAUI.Desktop.App` 与 `AwAUI.Browser.App` 分别作为宿主，共享同一个 `AwaLens` UI 项目与 `AwaLens.Core`；两端均已在实机 / 在线版截图验证。
-- **`AwAUI.Headless`**：84 条 UI / 更新服务测试真实挂载组件树，通过 `InputManager.DispatchClick` 触发点击并断言可见文本与状态；更新服务通过假 `HttpMessageHandler` 与假安装器完成全链路测试。
+- **`AwAUI.Headless`**：90 条 UI / 更新服务 / 自适应测试真实挂载组件树，通过 `InputManager.DispatchClick` 触发点击并断言可见文本与状态；更新服务通过假 `HttpMessageHandler` 与假安装器完成全链路测试。
 - **`AwAUI.DevTools`**：仅 Debug 构建引用，`F12` 拾取、`Ctrl+Shift+I` 面板调试；Release / NativeAOT 自动裁剪，不增加发布体积。
 - **`Platform` 统一平台服务**：`Platform.Files`（打开 / 保存对话框、`PickerStatus` 分支 + 剪贴板回退）、`Platform.Clipboard`、`Platform.Preferences`（主题 / 上次数据集 / 已保存视图）。
 - **事件细节**：趋势图滚轮缩放调用 `WheelEvent.PreventDefault()` 避免页面被一起滚走；双击重置通过 `@ondblclick`；平移使用工具条按钮调用 `TrendPanLeft / TrendPanRight`。
@@ -291,24 +298,25 @@ awa-lens/
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build src/AwaLens/AwaLens.csproj -c Release` | 0 警告 0 错误 |
-| `dotnet test tests/AwaLens.CoreTests -c Release` | **320 / 320** 通过（+52 Excel 导入） |
-| `dotnet test tests/AwaLens.Tests -c Release` | **84 / 84** 通过（主界面 / 趋势 / 产品化 / 更新服务 52 项） |
+| `dotnet test tests/AwaLens.CoreTests -c Release` | **325 / 325** 通过（+52 Excel 导入、+5 透视自适应） |
+| `dotnet test tests/AwaLens.Tests -c Release` | **90 / 90** 通过（主界面 / 趋势 / 产品化 / 更新服务 52 项 / 自适应 6 项） |
 | 12 万行 × 4 列性能用例 | Parse 486 ms + TryBuild 113 ms + Auto Query 7 ms + ComparePeriods 3 ms ≈ **610 ms** |
 | live 示例加载 | 约 51 ms（4,320 行分钟级） |
-| NativeAOT 发布 | `AwaLens.exe` **19.79 MB**（20,755,456 bytes）单文件；Windows 11 实机启动、导入弹窗、关于与更新弹窗与截图验证通过 |
+| NativeAOT 发布 | `AwaLens.exe` **19.81 MB**（20,775,424 bytes）单文件；Windows 11 实机启动、导入弹窗、关于与更新弹窗与截图验证通过 |
 | 浏览器端 | GitHub Pages 在线版经 Headless Chrome 1440×1040 验证：总览 / 透视 / 趋势（`?tab=trend&trendDays=1`）URL 直达；字体与桌面端同样清晰 |
 | 真实窗口交互 | 桌面端实机点击验证：4 页签切换、透视下拉、保存视图 / 导入弹窗、示例切换、主题切换、趋势页「近 1 天」快捷缩放（小时→分钟细化）、滚轮缩放且页面不跟随滚动、**关于与更新**自动检查 GitHub Release 成功（展示最新 Release 说明与 AwaLens / AwAUI 星标数） |
 
 ## 已知限制
 
-- 仅支持 CSV / TSV / 分隔文本（不支持 XLSX、多表 Join、SQL 引擎）；单次导入上限 **16 MB / 20 万行**。
-- 透视一次只支持 1 个行维度 × 1 个列维度 × 1 个度量，行维度只取 Top N（最大 30）。
+- **数据格式**：支持 CSV / TSV / XLSX / XLS；不支持 XLSB、多表 Join、SQL 引擎；单次导入上限 **16 MB / 20 万行**（Excel 单元格上限 30 万、单条目解压上限 64 MB）。
+- 透视一次只支持 1 个行维度 × 1 个列维度 × 1 个度量，行维度只取 Top N（最大 30），列维度最多显示前 24 列（超出部分折叠并在备注说明）；柱状 / 折线图最多绘 8 个系列 × 12 个分类，环形图最多 8 个切片 +「其他」。
 - 趋势对比：粒度最小到**分钟**（不支持秒级）；多指标同轴最多 8 条线，时段叠加最多 4 段；多指标同轴所有线共用一个聚合方式（如同时选销售额与客单价求和时口径由用户负责，可切平均）；时段叠加的「同钟点 / 同历日」仅对小时 / 天 / 月粒度有效，分钟 / 周会回退为相对位置并提示。
 - 自定义导入的数据只保留在当前会话内存中，不写入磁盘（隐私与体积考虑）；持久化的是主题、上次示例数据集与已保存视图配置。
 - 浏览器端保存文件依赖浏览器下载；若平台不支持保存对话框会自动复制到剪贴板。
 - 本次仅在 Windows 11 x64 实机与 Chrome 内核浏览器验证；macOS / Linux 桌面端与移动端宿主未实机验证。
 - **Excel 导入**：XLSX 支持首个可见工作表（也支持 `sheetName` 选择）；公式只读取缓存值、不重新计算；不解析 .xlsb / 加密工作簿 / 图表工作表；日期列依赖单元格日期样式；XLS 仅支持 BIFF8（BIFF5 及更早版本会提示另存为 XLSX）；单元格总数上限 30 万、单条目解压上限 64 MB（防 Zip 炸弹）。
 - **自动更新**：仅桌面发布版支持应用内替换（依赖 Windows PowerShell 5.1 替换助手；开发构建与浏览器端只引导前往 Release 页面）；未登录 GitHub API 时限额 60 次/小时（超限会提示「API 访问受限」，稍后再试）；不后台常驻、不静默安装；跳过版本与自动检查开关保存在本机 Preferences。
+- **超大样本渲染上限**：总览字段画像最多渲染前 60 列（默认 15 列，可滚动 / 分批展开），其余列在数据表与导出中完整保留；透视列维度超过 24 列时仅计算与展示前 24 列（Top N 与总计仍按全部数据计算）；趋势对比最多 8 条线、时段叠加最多 4 段。
 - Toast 轻提示需手动点击关闭（下一次提示会替换它）。
 
 ## AI 工具声明
