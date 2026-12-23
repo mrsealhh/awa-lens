@@ -1,0 +1,21 @@
+# Third-party notices / 第三方组件声明
+
+AwaLens 的应用逻辑、分析核心、界面、示例数据、图标与截图均为本项目在 AwAUI 24 小时 AI 造物赛期间新写 / 新生成，未拷贝、Fork 或套壳任何现有项目。运行与开发依赖以下第三方组件，其版权归各自作者所有：
+
+| 组件 | 版本 / 来源 | 许可 | 用途 |
+| --- | --- | --- | --- |
+| **AwAUI** 官方包：`AwAUI`、`AwAUI.Markup`、`AwAUI.Shadcn`、`AwAUI.Tailwind`、`AwAUI.Icons.Lucide`、`AwAUI.Charts`、`AwAUI.Desktop.App`、`AwAUI.Browser.App`、`AwAUI.Headless`、`AwAUI.DevTools`（仅 Debug）及其传递依赖 | 0.3.8 · <https://github.com/AwAUI/AwAUI> | 遵循 AwAUI 官方仓库许可 | 跨平台原生 UI 栈、CSS/Tailwind 引擎、矢量图表、桌面 / WebAssembly 宿主、无头测试与 DevTools |
+| **Noto Sans SC** 静态子集 `NotoSansSC-Medium.ttf` | 由系统 `NotoSansSC-VF.ttf` 经 `tools/subset_font.py` 实例化为 wght=500 并按项目用字裁剪；Google / Adobe | SIL Open Font License 1.1（全文：`src/AwaLens.Browser/wwwroot/fonts/OFL.txt`） | 浏览器端中文回退字体，离线渲染 |
+| **Lucide** 图标造型参考 | <https://lucide.dev> · ISC License | ISC | `src/AwaLens/Components/AppIcon.awaui` 中手写 SVG 路径的造型参考（未直接拷贝图标字体或图标包文件） |
+| **xUnit**、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | NuGet | Apache-2.0 / MIT | 仅开发 / 测试期使用，不随应用发布 |
+
+## 素材与数据
+
+- **示例数据**（`src/AwaLens.Core/SampleData/*.csv`）：由 `tools/gen_samples.py` 以固定随机种子在本项目内生成，内容为虚构数据，不含真实用户 / 订单 / 气象数据；生成脚本随仓库提供以便复现。
+- **应用图标与 PWA 图标**（`assets/*`、`src/AwaLens.Browser/wwwroot/icons/*`、`favicon.ico`）：由 `tools/make_icon.py` 使用 Pillow 在本项目内绘制，无第三方图片素材。
+- **启动页**（`src/AwaLens.Browser/wwwroot/index.html`）：本项目原创 CSS / 内联 SVG；无外部 CDN、无网络字体、无统计脚本。
+- **README 截图**（`docs/assets/*.png`）：来自本项目桌面发布版真机窗口、GitHub Pages 在线版浏览器截图，或由项目脚本生成的图标；未使用任何第三方截图。
+
+## 许可
+
+AwaLens 自身代码以 **MIT License** 发布（见 `LICENSE`）。第三方组件按各自许可分发；若需再分发 Noto Sans SC 字体，请保留 `OFL.txt`。

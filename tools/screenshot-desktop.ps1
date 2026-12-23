@@ -26,6 +26,8 @@ $exePath = if ([System.IO.Path]::IsPathRooted($Exe)) { $Exe } else { Join-Path $
 $outPath = if ([System.IO.Path]::IsPathRooted($OutFile)) { $OutFile } else { Join-Path $root $OutFile }
 $dir = Split-Path -Parent $outPath
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+Get-Process -Name 'AwaLens*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 300
 $launchArgs = @{}
 if ($AppArgs -and $AppArgs.Count -gt 0) { $launchArgs['ArgumentList'] = ($AppArgs -join ' ') }
 $p = Start-Process -FilePath $exePath -PassThru @launchArgs
@@ -50,5 +52,5 @@ $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $
 $bmp.Save($outPath, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose()
 [WinCap]::SetWindowPos($hwnd, [IntPtr](-2), 0, 0, 0, 0, 0x13) | Out-Null
-if (-not $KeepRunning) { Stop-Process -Id $p.Id -Force }
+if (-not $KeepRunning) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
 Write-Output "saved $outPath"

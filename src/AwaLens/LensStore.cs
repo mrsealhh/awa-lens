@@ -109,7 +109,8 @@ public sealed class LensStore : IDisposable
         {
             try
             {
-                LoadSample(sampleId);
+                // 恢复上次浏览的数据集时保持静默，不弹出提示；
+                LoadSample(sampleId, announce: false);
             }
             catch
             {
