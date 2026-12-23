@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 共享跨端 UI 核心：Desktop / Browser 共用同一套页面、状态与样式 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AwaLens</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AwaLens.Core/AwaLens.Core.csproj" />
+    <PackageReference Include="AwAUI" Version="0.3.8" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.8" />
+    <PackageReference Include="AwAUI.Shadcn" Version="0.3.8" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.8" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.8" />
+    <PackageReference Include="AwAUI.Charts" Version="0.3.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AwAUITailwindStylesheet Include="Styles/app.css" />
+  </ItemGroup>
+</Project>

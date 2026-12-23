@@ -1,0 +1,272 @@
+@namespace AwaLens.Components
+
+@if (Name == "lens")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="M15.8 15.8L21 21" />
+        <path d="M7.6 13.2v-2.4M10.5 13.2V7.6M13.4 13.2v-3.4" />
+    </svg>
+}
+else if (Name == "upload")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+        <path d="M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4" />
+    </svg>
+}
+else if (Name == "download")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v12m0 0l-4.5-4.5M12 16l4.5-4.5" />
+        <path d="M4 19.5h16" />
+    </svg>
+}
+else if (Name == "database")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="12" cy="5.5" rx="7.5" ry="3" />
+        <path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" />
+        <path d="M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" />
+    </svg>
+}
+else if (Name == "table")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.2" />
+        <path d="M3 9.5h18M3 14.5h18M9 4v16" />
+    </svg>
+}
+else if (Name == "pivot")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="8" height="8" rx="1.6" />
+        <rect x="13" y="3" width="8" height="8" rx="1.6" />
+        <rect x="3" y="13" width="8" height="8" rx="1.6" />
+        <path d="M13 17h8M17 13v8" />
+    </svg>
+}
+else if (Name == "grid")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+    </svg>
+}
+else if (Name == "sparkles")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z" />
+        <path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />
+    </svg>
+}
+else if (Name == "sun")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+    </svg>
+}
+else if (Name == "moon")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.5 14.2A8.6 8.6 0 019.8 3.5a8.6 8.6 0 1010.7 10.7z" />
+    </svg>
+}
+else if (Name == "search")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.6-3.6" />
+    </svg>
+}
+else if (Name == "filter")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 5h17l-6.6 7.6v5.9l-3.8 1.8v-7.7z" />
+    </svg>
+}
+else if (Name == "x")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+}
+else if (Name == "plus")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14" />
+    </svg>
+}
+else if (Name == "minus")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <path d="M5 12h14" />
+    </svg>
+}
+else if (Name == "check")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7" />
+    </svg>
+}
+else if (Name == "chevron-down")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9l6 6 6-6" />
+    </svg>
+}
+else if (Name == "chevron-right")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 6l6 6-6 6" />
+    </svg>
+}
+else if (Name == "arrow-up-right")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 17L17 7M9.5 7H17v7.5" />
+    </svg>
+}
+else if (Name == "arrow-down-right")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 7l10 10M17 9.5V17H9.5" />
+    </svg>
+}
+else if (Name == "alert")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.6L2.8 19.6h18.4z" />
+        <path d="M12 10v4.6" />
+        <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
+    </svg>
+}
+else if (Name == "shield")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21.5s7.5-3.4 7.5-9.5V5.3L12 2.4 4.5 5.3V12c0 6.1 7.5 9.5 7.5 9.5z" />
+        <path d="M9 11.8l2.1 2.1 4-4.4" />
+    </svg>
+}
+else if (Name == "layers")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.8l9 4.8-9 4.8-9-4.8z" />
+        <path d="M3 12.4l9 4.8 9-4.8" />
+        <path d="M3 16.8l9 4.8 9-4.8" />
+    </svg>
+}
+else if (Name == "copy")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="11.5" height="11.5" rx="2.2" />
+        <path d="M5 15H4.5A1.5 1.5 0 013 13.5v-9A1.5 1.5 0 014.5 3h9A1.5 1.5 0 0115 4.5V5" />
+    </svg>
+}
+else if (Name == "bookmark")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3.5h12a1 1 0 011 1V21l-7-4.2L5 21V4.5a1 1 0 011-1z" />
+    </svg>
+}
+else if (Name == "trash")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 6.2h17M9 6.2V4.3h6v1.9M6.3 6.2l1 14h9.4l1-14M10 10.5v5.6M14 10.5v5.6" />
+    </svg>
+}
+else if (Name == "refresh")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11.5a8 8 0 10-2.4 6.2" />
+        <path d="M20 4.5v7h-7" />
+    </svg>
+}
+else if (Name == "info")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5.2" />
+        <circle cx="12" cy="7.8" r="0.7" fill="currentColor" stroke="none" />
+    </svg>
+}
+else if (Name == "sliders")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 6.5h8M16 6.5h4M4 12h2.5M10.5 12h9.5M4 17.5h7M15 17.5h5" />
+        <circle cx="14" cy="6.5" r="2" />
+        <circle cx="8.5" cy="12" r="2" />
+        <circle cx="13" cy="17.5" r="2" />
+    </svg>
+}
+else if (Name == "clock")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5.3l3.6 2" />
+    </svg>
+}
+else if (Name == "file")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 2.8h8l4.5 4.5v13.9H6z" />
+        <path d="M14 2.8v4.5h4.5M9 12h6M9 15.5h6" />
+    </svg>
+}
+else if (Name == "sort")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 5v14m0 0l-3-3m3 3l3-3M16 19V5m0 0l-3 3m3-3l3 3" />
+    </svg>
+}
+else if (Name == "pie")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15.5A9.5 9.5 0 118.5 3" />
+        <path d="M22 12A10 10 0 0012 2v10z" />
+    </svg>
+}
+else if (Name == "trend-up")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 17l6-6 4 4 7-7.5" />
+        <path d="M15 7.5h5.5V13" />
+    </svg>
+}
+else if (Name == "trend-down")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 7l6 6 4-4 7 7.5" />
+        <path d="M15 16.5h5.5V11" />
+    </svg>
+}
+else if (Name == "edit")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+        <path d="M13.5 6.5l4 4" />
+    </svg>
+}
+else if (Name == "more")
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+        <circle cx="5.5" cy="12" r="1.7" />
+        <circle cx="12" cy="12" r="1.7" />
+        <circle cx="18.5" cy="12" r="1.7" />
+    </svg>
+}
+else
+{
+    <svg class="@SvgClass" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="8" />
+    </svg>
+}
+
+@code {
+    public string Name { get; set; } = string.Empty;
+    public string? Class { get; set; }
+    string SvgClass => string.IsNullOrEmpty(Class) ? "app-icon" : "app-icon " + Class;
+}

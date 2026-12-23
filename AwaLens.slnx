@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AwaLens.Core/AwaLens.Core.csproj" />
+    <Project Path="src/AwaLens/AwaLens.csproj" />
+    <Project Path="src/AwaLens.Desktop/AwaLens.Desktop.csproj" />
+    <Project Path="src/AwaLens.Browser/AwaLens.Browser.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AwaLens.CoreTests/AwaLens.CoreTests.csproj" />
+    <Project Path="tests/AwaLens.Tests/AwaLens.Tests.csproj" />
+  </Folder>
+</Solution>

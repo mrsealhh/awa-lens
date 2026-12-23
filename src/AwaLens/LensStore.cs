@@ -1,0 +1,914 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using AwaLens.Core;
+using AwAUI.Platform;
+using AwAUI.UI;
+
+namespace AwaLens;
+
+public enum LensTab
+{
+    Overview,
+    Table,
+    Pivot,
+}
+
+public enum ChartKind
+{
+    Bar,
+    Line,
+    Pie,
+}
+
+/// <summary>已保存的透视视图（持久化到 Platform.Preferences）。</summary>
+public sealed record SavedView(
+    string Name,
+    string DatasetId,
+    LensTab Tab,
+    string RowColumn,
+    string? ColumnColumn,
+    string MeasureColumn,
+    MeasureAggregate Aggregate,
+    DateGrain RowGrain,
+    DateGrain ColumnGrain,
+    IReadOnlyList<FilterCondition> Filters);
+
+/// <summary>数据表当前页快照。</summary>
+public sealed record TablePage(
+    IReadOnlyList<int> RowIndices,
+    int TotalRows,
+    int PageIndex,
+    int PageCount,
+    int StartOffset,
+    int PageSize);
+
+/// <summary>
+/// AwaLens 的共享 UI 状态与命令面：数据集、当前 Tab、表格搜索/排序/分页、过滤、透视配置、
+/// 图表类型、已保存视图与轻提示。所有连续/派生数值都通过 <see cref="State{T}"/> 发布，
+/// <see cref="MainView"/> 只负责声明式渲染。
+/// </summary>
+public sealed class LensStore : IDisposable
+{
+    const string PrefDark = "awalens.dark.v1";
+    const string PrefSample = "awalens.sample.v1";
+    const string PrefViews = "awalens.views.v1";
+
+    public const int TablePageSize = 50;
+
+    PreferencesStore? _prefs;
+
+    public State<LensDataset> Data { get; }
+    public State<LensTab> Tab { get; } = new(LensTab.Overview);
+    public State<bool> Dark { get; } = new(false);
+    public State<string> Search { get; } = new(string.Empty);
+    public State<int> SortColumn { get; } = new(-1);
+    public State<bool> SortDesc { get; } = new(true);
+    public State<int> PageIndex { get; } = new(0);
+    public State<IReadOnlyList<FilterCondition>> Filters { get; } = new(Array.Empty<FilterCondition>());
+    public State<PivotConfig> PivotConfig { get; }
+    public State<PivotResult> PivotData { get; } = new(new PivotResult());
+    public State<ChartKind> Chart { get; } = new(ChartKind.Bar);
+    public State<IReadOnlyList<SavedView>> SavedViews { get; } = new(Array.Empty<SavedView>());
+    public State<string?> Toast { get; } = new((string?)null);
+    public State<int> ToastKey { get; } = new(0);
+    public State<string?> ImportError { get; } = new((string?)null);
+    public State<string> ImportText { get; } = new(string.Empty);
+
+    // 筛选草稿（数据表 / 透视页的 FilterBar 与总览页字段卡片共用）
+    public State<string> DraftColumn { get; } = new(string.Empty);
+    public State<FilterOperator> DraftOp { get; } = new(FilterOperator.Equals);
+    public State<string> DraftValue { get; } = new(string.Empty);
+
+    public LensStore()
+    {
+        Data = new(LensCatalog.LoadSample(LensCatalog.OrdersId));
+        PivotConfig = new(DefaultPivotFor(Data.Value));
+        RefreshPivotCore(Data.Value);
+    }
+
+    // ------------------------------------------------------------------ lifecycle / preferences
+
+    public void AttachPreferences(PreferencesStore? prefs)
+    {
+        if (prefs is null || ReferenceEquals(_prefs, prefs)) return;
+        _prefs = prefs;
+        bool dark = string.Equals(prefs.GetString(PrefDark, "false"), "true", StringComparison.OrdinalIgnoreCase);
+        if (Dark.Value != dark)
+        {
+            Dark.Value = dark;
+        }
+
+        SavedViews.Value = DecodeViews(prefs.GetString(PrefViews, string.Empty) ?? string.Empty);
+
+        string sampleId = prefs.GetString(PrefSample, string.Empty) ?? string.Empty;
+        if (sampleId.Length > 0 && sampleId != Data.Value.Id && LensCatalog.Samples.Any(s => s.Id == sampleId))
+        {
+            try
+            {
+                LoadSample(sampleId);
+            }
+            catch
+            {
+                // 忽略损坏的首选项，保持默认示例数据。
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+    }
+
+    // ------------------------------------------------------------------ derived helpers
+
+    public int RowCount => Data.Value.RowCount;
+    public int ColumnCount => Data.Value.ColumnCount;
+    public int QualityScore => Data.Value.QualityScore;
+    public string QualityLabel => Data.Value.QualityLabel;
+    public bool HasFilters => Filters.Value.Count > 0;
+
+    public IReadOnlyList<Insight> Insights => Data.Value.Insights;
+    public IReadOnlyList<ColumnProfile> Profiles => Data.Value.Profiles;
+
+    public string FilterSummary => Filters.Value.Count == 0
+        ? "全部数据"
+        : string.Join(" 且 ", Filters.Value.Select(f =>
+            $"{f.Column} {LensText.OperatorLabel(f.Operator)} {(f.Value.Length == 0 ? "（空）" : f.Value)}"));
+
+    // ------------------------------------------------------------------ theme / tabs / toast
+
+    public void ToggleDark()
+    {
+        Dark.Value = !Dark.Value;
+        _prefs?.SetString(PrefDark, Dark.Value ? "true" : "false");
+    }
+
+    public void SetTab(LensTab tab) => Tab.Value = tab;
+
+    public void ShowToast(string text)
+    {
+        Toast.Value = text;
+        ToastKey.Value = ToastKey.Value + 1;
+    }
+
+    public void ClearToast() => Toast.Value = null;
+
+    public void ClearImportError() => ImportError.Value = null;
+
+    public void SetImportText(string text) => ImportText.Value = text ?? string.Empty;
+
+    // ------------------------------------------------------------------ datasets / import
+
+    public void LoadSample(string id)
+    {
+        LoadSample(id, true);
+    }
+
+    public void LoadSample(string id, bool announce)
+    {
+        var d = LensCatalog.LoadSample(id);
+        ApplyDataset(d, isSample: true);
+        if (announce)
+        {
+            ShowToast($"已载入示例「{d.Name}」· {d.RowCount} 行");
+        }
+    }
+
+    public bool ImportCsv(string text, string name)
+    {
+        string cleanName = string.IsNullOrWhiteSpace(name) ? "我的数据" : name.Trim();
+        if (cleanName.Length > 28) cleanName = cleanName[..28];
+        try
+        {
+            var d = LensCsv.Parse(text, cleanName, "粘贴导入");
+            ImportError.Value = null;
+            ImportText.Value = string.Empty;
+            ApplyDataset(d, isSample: false);
+            ShowToast($"已解析「{d.Name}」· {d.RowCount} 行 × {d.ColumnCount} 列");
+            return true;
+        }
+        catch (CsvImportException ex)
+        {
+            ImportError.Value = ex.Message;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ImportError.Value = "解析失败：" + ex.Message;
+            return false;
+        }
+    }
+
+    void ApplyDataset(LensDataset d, bool isSample)
+    {
+        Reactive.Batch(() =>
+        {
+            Data.Value = d;
+            Search.Value = string.Empty;
+            SortColumn.Value = -1;
+            SortDesc.Value = true;
+            PageIndex.Value = 0;
+            Filters.Value = Array.Empty<FilterCondition>();
+            Tab.Value = LensTab.Overview;
+            ImportError.Value = null;
+            ResetPivotFor(d);
+        });
+        if (isSample)
+        {
+            _prefs?.SetString(PrefSample, d.Id);
+        }
+    }
+
+    // ------------------------------------------------------------------ pivot defaults
+
+    public ColumnKind KindOf(string column)
+    {
+        int i = Data.Value.ColumnIndex(column);
+        return i >= 0 && i < Data.Value.Kinds.Count ? Data.Value.Kinds[i] : ColumnKind.Text;
+    }
+
+    static MeasureAggregate DefaultAggregate(string measureColumn)
+    {
+        string n = measureColumn;
+        if (n.Contains("温", StringComparison.Ordinal) || n.Contains("评分", StringComparison.Ordinal) ||
+            n.Contains("首响", StringComparison.Ordinal) || n.Contains("NPS", StringComparison.OrdinalIgnoreCase) ||
+            n.Contains("湿度", StringComparison.Ordinal) || n.Contains("单价", StringComparison.Ordinal) ||
+            n.Contains("率", StringComparison.Ordinal) || n.Contains("比", StringComparison.Ordinal) ||
+            n.Contains("分钟", StringComparison.Ordinal))
+        {
+            return MeasureAggregate.Average;
+        }
+        return MeasureAggregate.Sum;
+    }
+
+    static DateGrain GrainFor(LensDataset d, string? column)
+    {
+        if (column is null) return DateGrain.None;
+        int i = d.ColumnIndex(column);
+        return i >= 0 && i < d.Kinds.Count && d.Kinds[i] == ColumnKind.Date ? DateGrain.Month : DateGrain.None;
+    }
+
+    PivotConfig DefaultPivotFor(LensDataset d)
+    {
+        var rowCols = LensQuery.SuggestRowColumns(d);
+        var measures = LensQuery.SuggestMeasureColumns(d);
+
+        string row = rowCols.Count > 0 ? rowCols[0] : d.Columns[d.Columns.Count > 0 ? 0 : 0];
+        string? col = null;
+        foreach (var c in rowCols)
+        {
+            if (c != row && KindOfIn(d, c) != ColumnKind.Date)
+            {
+                col = c;
+                break;
+            }
+        }
+        if (col is null && rowCols.Count > 1 && KindOfIn(d, row) == ColumnKind.Date)
+        {
+            col = null;
+        }
+
+        string measure = measures.Count > 0 ? measures[0] : d.Columns[0];
+        var agg = measures.Count == 0 ? MeasureAggregate.Count : DefaultAggregate(measure);
+        if (!LensText.AggregatesFor(KindOfIn(d, measure)).Contains(agg)) agg = MeasureAggregate.Count;
+
+        return new PivotConfig(row, col, measure, agg, GrainFor(d, row), GrainFor(d, col), 12);
+    }
+
+    static ColumnKind KindOfIn(LensDataset d, string column)
+    {
+        int i = d.ColumnIndex(column);
+        return i >= 0 && i < d.Kinds.Count ? d.Kinds[i] : ColumnKind.Text;
+    }
+
+    static ChartKind RecommendChart(LensDataset d, PivotConfig cfg)
+    {
+        if (KindOfIn(d, cfg.RowColumn) == ColumnKind.Date) return ChartKind.Line;
+        return ChartKind.Bar;
+    }
+
+    void ResetPivotFor(LensDataset d)
+    {
+        var cfg = DefaultPivotFor(d);
+        PivotConfig.Value = NormalizeConfig(d, cfg, preserveAggregate: false);
+        Chart.Value = RecommendChart(d, PivotConfig.Value);
+        RefreshPivotCore(d);
+    }
+
+    PivotConfig NormalizeConfig(LensDataset d, PivotConfig cfg, bool preserveAggregate)
+    {
+        var rowCols = LensQuery.SuggestRowColumns(d);
+        var measures = LensQuery.SuggestMeasureColumns(d);
+
+        string row = ValidColumn(d, cfg.RowColumn) ? cfg.RowColumn : (rowCols.Count > 0 ? rowCols[0] : d.Columns[0]);
+        string? col = cfg.ColumnColumn is not null && cfg.ColumnColumn != row && ValidColumn(d, cfg.ColumnColumn) ? cfg.ColumnColumn : null;
+        string measure = ValidColumn(d, cfg.MeasureColumn) ? cfg.MeasureColumn : (measures.Count > 0 ? measures[0] : d.Columns[0]);
+
+        var measureKind = KindOfIn(d, measure);
+        var allowedAggs = LensText.AggregatesFor(measureKind);
+        var agg = cfg.Aggregate;
+        if (!preserveAggregate || !allowedAggs.Contains(agg))
+        {
+            agg = measureKind is ColumnKind.Integer or ColumnKind.Decimal ? DefaultAggregate(measure) : MeasureAggregate.Count;
+            if (!allowedAggs.Contains(agg)) agg = allowedAggs[0];
+        }
+
+        DateGrain rowGrain = KindOfIn(d, row) == ColumnKind.Date
+            ? (cfg.RowGrain == DateGrain.None ? DateGrain.Month : cfg.RowGrain)
+            : DateGrain.None;
+        DateGrain colGrain = col is not null && KindOfIn(d, col) == ColumnKind.Date
+            ? (cfg.ColumnGrain == DateGrain.None ? DateGrain.Month : cfg.ColumnGrain)
+            : DateGrain.None;
+
+        int topN = Math.Clamp(cfg.TopN, 3, 50);
+        return new PivotConfig(row, col, measure, agg, rowGrain, colGrain, topN);
+    }
+
+    static bool ValidColumn(LensDataset d, string? name)
+        => !string.IsNullOrEmpty(name) && d.ColumnIndex(name!) >= 0;
+
+    void RefreshPivotCore(LensDataset d)
+    {
+        var cfg = PivotConfig.Value;
+        try
+        {
+            PivotData.Value = LensQuery.Pivot(d, Filters.Value, cfg);
+        }
+        catch
+        {
+            try
+            {
+                var fallback = DefaultPivotFor(d);
+                PivotConfig.Value = fallback;
+                Chart.Value = RecommendChart(d, fallback);
+                PivotData.Value = LensQuery.Pivot(d, Filters.Value, fallback);
+            }
+            catch
+            {
+                PivotData.Value = new PivotResult { Config = cfg };
+            }
+        }
+    }
+
+    void CommitPivot(Func<PivotConfig, PivotConfig> change)
+    {
+        var d = Data.Value;
+        var next = NormalizeConfig(d, change(PivotConfig.Value), preserveAggregate: true);
+        Reactive.Batch(() =>
+        {
+            PivotConfig.Value = next;
+            Chart.Value = RecommendChart(d, next);
+            RefreshPivotCore(d);
+        });
+    }
+
+    // ------------------------------------------------------------------ pivot commands
+
+    public void SetPivotRow(string column)
+    {
+        if (!ValidColumn(Data.Value, column)) return;
+        var d = Data.Value;
+        var current = PivotConfig.Value;
+        CommitPivot(cfg =>
+        {
+            string? col = cfg.ColumnColumn;
+            if (col == column)
+            {
+                col = LensQuery.SuggestRowColumns(d).FirstOrDefault(c => c != column);
+            }
+            return new PivotConfig(column, col, cfg.MeasureColumn, cfg.Aggregate, GrainFor(d, column), GrainFor(d, col), cfg.TopN);
+        });
+    }
+
+    public void SetPivotColumn(string? column)
+    {
+        var d = Data.Value;
+        if (column is not null && !ValidColumn(d, column)) return;
+        if (column == PivotConfig.Value.RowColumn) return;
+        CommitPivot(cfg => cfg with { ColumnColumn = column, ColumnGrain = GrainFor(d, column) });
+    }
+
+    public void SetPivotMeasure(string column)
+    {
+        if (!ValidColumn(Data.Value, column)) return;
+        var d = Data.Value;
+        CommitPivot(cfg =>
+        {
+            var kind = KindOfIn(d, column);
+            var allowed = LensText.AggregatesFor(kind);
+            var agg = cfg.Aggregate;
+            if (!allowed.Contains(agg))
+            {
+                agg = kind is ColumnKind.Integer or ColumnKind.Decimal ? DefaultAggregate(column) : MeasureAggregate.Count;
+                if (!allowed.Contains(agg)) agg = allowed[0];
+            }
+            return cfg with { MeasureColumn = column, Aggregate = agg, TopN = Math.Clamp(cfg.TopN, 3, 50) };
+        });
+    }
+
+    public void SetPivotAggregate(MeasureAggregate agg)
+    {
+        if (!LensText.AggregatesFor(KindOf(PivotConfig.Value.MeasureColumn)).Contains(agg)) return;
+        CommitPivot(cfg => cfg with { Aggregate = agg });
+    }
+
+    public void SetRowGrain(DateGrain grain)
+    {
+        if (KindOf(PivotConfig.Value.RowColumn) != ColumnKind.Date) return;
+        CommitPivot(cfg => cfg with { RowGrain = grain == DateGrain.None ? DateGrain.Month : grain });
+    }
+
+    public void SetColumnGrain(DateGrain grain)
+    {
+        if (PivotConfig.Value.ColumnColumn is null || KindOf(PivotConfig.Value.ColumnColumn) != ColumnKind.Date) return;
+        CommitPivot(cfg => cfg with { ColumnGrain = grain == DateGrain.None ? DateGrain.Month : grain });
+    }
+
+    public void SetTopN(int topN)
+    {
+        CommitPivot(cfg => cfg with { TopN = Math.Clamp(topN, 3, 50) });
+    }
+
+    public void SetChart(ChartKind kind) => Chart.Value = kind;
+
+    // ------------------------------------------------------------------ filter draft
+
+    /// <summary>当前筛选列可用的运算符（未选列时按文本列处理）。</summary>
+    public IReadOnlyList<FilterOperator> DraftOps()
+    {
+        string col = DraftColumn.Value;
+        return LensText.OperatorsFor(col.Length == 0 ? ColumnKind.Text : KindOf(col));
+    }
+
+    public void SetDraftColumn(string column)
+    {
+        if (!ValidColumn(Data.Value, column)) return;
+        DraftColumn.Value = column;
+        var ops = LensText.OperatorsFor(KindOf(column));
+        if (!ops.Contains(DraftOp.Value))
+        {
+            DraftOp.Value = ops[0];
+        }
+        DraftValue.Value = string.Empty;
+    }
+
+    public void SetDraftOp(FilterOperator op)
+    {
+        if (DraftOps().Contains(op)) DraftOp.Value = op;
+    }
+
+    public void SetDraftValue(string value) => DraftValue.Value = value ?? string.Empty;
+
+    public void SubmitDraftFilter()
+    {
+        if (DraftColumn.Value.Length == 0)
+        {
+            ShowToast("请先选择要筛选的列");
+            return;
+        }
+        AddFilter(new FilterCondition(DraftColumn.Value, DraftOp.Value, DraftValue.Value.Trim()));
+        DraftValue.Value = string.Empty;
+    }
+
+    /// <summary>从字段画像卡片发起筛选：带着列名跳到数据表页。</summary>
+    public void StartFilterFor(string column)
+    {
+        SetDraftColumn(column);
+        Tab.Value = LensTab.Table;
+        ShowToast($"已选择列「{column}」，补上条件值后点「添加筛选」");
+    }
+
+    // ------------------------------------------------------------------ filters
+
+    public void AddFilter(FilterCondition filter)
+    {
+        var d = Data.Value;
+        if (!ValidColumn(d, filter.Column)) return;
+        Reactive.Batch(() =>
+        {
+            var list = new List<FilterCondition>(Filters.Value) { filter };
+            Filters.Value = list;
+            PageIndex.Value = 0;
+            RefreshPivotCore(d);
+        });
+        ShowToast($"已添加筛选：{filter.Column} {LensText.OperatorLabel(filter.Operator)} {(filter.Value.Length == 0 ? "（空）" : filter.Value)}");
+    }
+
+    public void RemoveFilter(int index)
+    {
+        if (index < 0 || index >= Filters.Value.Count) return;
+        var d = Data.Value;
+        Reactive.Batch(() =>
+        {
+            var list = new List<FilterCondition>(Filters.Value);
+            list.RemoveAt(index);
+            Filters.Value = list;
+            PageIndex.Value = 0;
+            RefreshPivotCore(d);
+        });
+    }
+
+    public void ClearFilters()
+    {
+        if (Filters.Value.Count == 0) return;
+        var d = Data.Value;
+        Reactive.Batch(() =>
+        {
+            Filters.Value = Array.Empty<FilterCondition>();
+            PageIndex.Value = 0;
+            RefreshPivotCore(d);
+        });
+        ShowToast("已清除全部筛选条件");
+    }
+
+    // ------------------------------------------------------------------ table search / sort / paging
+
+    public void SetSearch(string value)
+    {
+        string next = value ?? string.Empty;
+        if (Search.Value == next) return;
+        Reactive.Batch(() =>
+        {
+            Search.Value = next;
+            PageIndex.Value = 0;
+        });
+    }
+
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    public void ToggleSort(int column)
+    {
+        if (column < 0 || column >= Data.Value.ColumnCount) return;
+        Reactive.Batch(() =>
+        {
+            if (SortColumn.Value == column)
+            {
+                SortDesc.Value = !SortDesc.Value;
+            }
+            else
+            {
+                SortColumn.Value = column;
+                SortDesc.Value = true;
+            }
+            PageIndex.Value = 0;
+        });
+    }
+
+    public void SetSort(int column, bool desc)
+    {
+        if (column < 0 || column >= Data.Value.ColumnCount) return;
+        Reactive.Batch(() =>
+        {
+            SortColumn.Value = column;
+            SortDesc.Value = desc;
+            PageIndex.Value = 0;
+        });
+    }
+
+    public void GoToPage(int page)
+    {
+        var snapshot = BuildTablePage();
+        int clamped = Math.Clamp(page, 0, Math.Max(0, snapshot.PageCount - 1));
+        if (clamped != PageIndex.Value) PageIndex.Value = clamped;
+    }
+
+    public void NextPage() => GoToPage(PageIndex.Value + 1);
+
+    public void PreviousPage() => GoToPage(PageIndex.Value - 1);
+
+    /// <summary>按筛选 + 搜索过滤后的行下标（升序）。</summary>
+    IReadOnlyList<int> ComputeFilteredRows()
+    {
+        var d = Data.Value;
+        IReadOnlyList<int> rows;
+        try
+        {
+            rows = LensQuery.FilterRows(d, Filters.Value);
+        }
+        catch
+        {
+            rows = Enumerable.Range(0, d.RowCount).ToArray();
+        }
+
+        string q = Search.Value.Trim();
+        if (q.Length == 0) return rows;
+
+        var matched = new List<int>();
+        for (int k = 0; k < rows.Count; k++)
+        {
+            int r = rows[k];
+            var raw = d.Rows[r];
+            for (int c = 0; c < d.ColumnCount && c < raw.Length; c++)
+            {
+                if (raw[c].Contains(q, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched.Add(r);
+                    break;
+                }
+            }
+        }
+        return matched;
+    }
+
+    /// <summary>生成当前页的数据表快照（过滤 → 搜索 → 排序 → 分页）。</summary>
+    public TablePage BuildTablePage()
+    {
+        var d = Data.Value;
+        var rows = ComputeFilteredRows();
+        int sortCol = SortColumn.Value;
+        bool desc = SortDesc.Value;
+
+        List<int> ordered;
+        if (sortCol < 0 || sortCol >= d.ColumnCount || rows.Count <= 1)
+        {
+            ordered = rows as List<int> ?? new List<int>(rows);
+        }
+        else
+        {
+            var kind = d.Kinds[sortCol];
+            var items = new List<SortItem>(rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                int r = rows[i];
+                string raw = d.GetRaw(r, sortCol).Trim();
+                var item = new SortItem { Row = r, Missing = raw.Length == 0, Original = i, Text = raw };
+                if (!item.Missing)
+                {
+                    if (kind is ColumnKind.Integer or ColumnKind.Decimal)
+                    {
+                        if (TryNumber(raw, out double num))
+                        {
+                            item.Number = num;
+                            item.HasNumber = true;
+                        }
+                        else
+                        {
+                            item.Missing = true;
+                        }
+                    }
+                    else if (kind == ColumnKind.Date)
+                    {
+                        if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var dt))
+                        {
+                            item.Ticks = dt.Ticks;
+                            item.HasDate = true;
+                        }
+                        else
+                        {
+                            item.Missing = true;
+                        }
+                    }
+                }
+                items.Add(item);
+            }
+
+            items.Sort((a, b) =>
+            {
+                if (a.Missing != b.Missing) return a.Missing ? 1 : -1; // 缺失值永远排在最后
+                int cmp;
+                if (kind is ColumnKind.Integer or ColumnKind.Decimal && a.HasNumber && b.HasNumber)
+                {
+                    cmp = a.Number.CompareTo(b.Number);
+                }
+                else if (kind == ColumnKind.Date && a.HasDate && b.HasDate)
+                {
+                    cmp = a.Ticks.CompareTo(b.Ticks);
+                }
+                else
+                {
+                    cmp = string.Compare(a.Text, b.Text, StringComparison.OrdinalIgnoreCase);
+                    if (cmp == 0) cmp = string.CompareOrdinal(a.Text, b.Text);
+                }
+                if (cmp == 0) cmp = a.Original.CompareTo(b.Original);
+                return desc ? -cmp : cmp;
+            });
+
+            ordered = new List<int>(items.Count);
+            for (int i = 0; i < items.Count; i++) ordered.Add(items[i].Row);
+        }
+
+        int total = ordered.Count;
+        int pageCount = Math.Max(1, (total + TablePageSize - 1) / TablePageSize);
+        int page = Math.Clamp(PageIndex.Value, 0, pageCount - 1);
+        int start = page * TablePageSize;
+        int take = Math.Max(0, Math.Min(TablePageSize, total - start));
+        var slice = new List<int>(take);
+        for (int i = 0; i < take; i++) slice.Add(ordered[start + i]);
+        return new TablePage(slice, total, page, pageCount, total == 0 ? 0 : start + 1, TablePageSize);
+    }
+
+    static bool TryNumber(string raw, out double value)
+    {
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return true;
+        string cleaned = raw.Replace(",", string.Empty, StringComparison.Ordinal)
+            .Replace("¥", string.Empty, StringComparison.Ordinal)
+            .Replace("￥", string.Empty, StringComparison.Ordinal)
+            .Replace("$", string.Empty, StringComparison.Ordinal)
+            .Trim();
+        return double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
+    sealed class SortItem
+    {
+        public int Row;
+        public bool Missing;
+        public int Original;
+        public string Text = string.Empty;
+        public double Number;
+        public bool HasNumber;
+        public long Ticks;
+        public bool HasDate;
+    }
+
+    /// <summary>筛选 + 搜索后的总行数（用于界面显示）。</summary>
+    public int VisibleRowCount => BuildTablePage().TotalRows;
+
+    // ------------------------------------------------------------------ number formatting
+
+    public string FormatMeasure(double? value)
+    {
+        if (value is null || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return "—";
+        double v = value.Value;
+        var agg = PivotConfig.Value.Aggregate;
+        if (agg == MeasureAggregate.Count) return v.ToString("N0", CultureInfo.InvariantCulture);
+        double a = Math.Abs(v);
+        if (a >= 100_000_000) return (v / 100_000_000).ToString("0.##", CultureInfo.InvariantCulture) + "亿";
+        if (a >= 1_000_000) return (v / 10_000).ToString("0.#", CultureInfo.InvariantCulture) + "万";
+        if (a >= 10_000) return v.ToString("N0", CultureInfo.InvariantCulture);
+        if (Math.Abs(v - Math.Round(v)) < 0.005) return v.ToString("N0", CultureInfo.InvariantCulture);
+        return v.ToString("N2", CultureInfo.InvariantCulture);
+    }
+
+    public string FormatCompact(double value)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value)) return "—";
+        double a = Math.Abs(value);
+        if (a >= 100_000_000) return (value / 100_000_000).ToString("0.##", CultureInfo.InvariantCulture) + "亿";
+        if (a >= 10_000) return (value / 10_000).ToString("0.##", CultureInfo.InvariantCulture) + "万";
+        if (a >= 100) return value.ToString("N0", CultureInfo.InvariantCulture);
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    // ------------------------------------------------------------------ exports
+
+    public string BuildRowsCsv() => LensQuery.ExportRowsCsv(Data.Value, Filters.Value);
+
+    public string BuildPivotCsv() => LensQuery.PivotToCsv(PivotData.Value);
+
+    public string BuildPivotJson() => LensQuery.PivotToJson(PivotData.Value);
+
+    // ------------------------------------------------------------------ saved views
+
+    public void SaveView(string name)
+    {
+        var d = Data.Value;
+        var cfg = PivotConfig.Value;
+        string clean = string.IsNullOrWhiteSpace(name) ? $"视图 {SavedViews.Value.Count + 1}" : name.Trim();
+        if (clean.Length > 24) clean = clean[..24];
+
+        var view = new SavedView(clean, d.Id, Tab.Value, cfg.RowColumn, cfg.ColumnColumn, cfg.MeasureColumn,
+            cfg.Aggregate, cfg.RowGrain, cfg.ColumnGrain, Filters.Value.ToArray());
+
+        var list = SavedViews.Value.Where(v => !(v.Name == clean && v.DatasetId == d.Id)).ToList();
+        list.Insert(0, view);
+        if (list.Count > 12) list = list.Take(12).ToList();
+        SavedViews.Value = list;
+        PersistViews();
+        ShowToast($"已保存视图「{clean}」");
+    }
+
+    public void ApplyView(SavedView view)
+    {
+        try
+        {
+            if (Data.Value.Id != view.DatasetId && LensCatalog.Samples.Any(s => s.Id == view.DatasetId))
+            {
+                var fresh = LensCatalog.LoadSample(view.DatasetId);
+                Reactive.Batch(() =>
+                {
+                    Data.Value = fresh;
+                    Search.Value = string.Empty;
+                    SortColumn.Value = -1;
+                    SortDesc.Value = true;
+                    PageIndex.Value = 0;
+                    ResetPivotFor(fresh);
+                });
+            }
+
+            var d = Data.Value;
+            bool valid = d.Id == view.DatasetId && ValidColumn(d, view.RowColumn) && ValidColumn(d, view.MeasureColumn) &&
+                         (view.ColumnColumn is null || ValidColumn(d, view.ColumnColumn)) &&
+                         view.Filters.All(f => ValidColumn(d, f.Column));
+            if (!valid)
+            {
+                ShowToast("该视图与当前数据集不匹配");
+                return;
+            }
+
+            var cfg = NormalizeConfig(d, new PivotConfig(view.RowColumn, view.ColumnColumn, view.MeasureColumn,
+                view.Aggregate, view.RowGrain, view.ColumnGrain, 12), preserveAggregate: true);
+            Reactive.Batch(() =>
+            {
+                Filters.Value = view.Filters.ToArray();
+                PivotConfig.Value = cfg;
+                Chart.Value = RecommendChart(d, cfg);
+                PageIndex.Value = 0;
+                Tab.Value = view.Tab;
+                RefreshPivotCore(d);
+            });
+            ShowToast($"已应用视图「{view.Name}」");
+        }
+        catch
+        {
+            ShowToast("应用视图失败");
+        }
+    }
+
+    public void DeleteView(SavedView view)
+    {
+        var list = SavedViews.Value.Where(v => !(v.Name == view.Name && v.DatasetId == view.DatasetId)).ToList();
+        SavedViews.Value = list;
+        PersistViews();
+        ShowToast($"已删除视图「{view.Name}」");
+    }
+
+    void PersistViews()
+    {
+        _prefs?.SetString(PrefViews, EncodeViews(SavedViews.Value));
+    }
+
+    static string EncodeViews(IReadOnlyList<SavedView> views)
+    {
+        var lines = new List<string>(views.Count);
+        foreach (var v in views)
+        {
+            var filters = new List<string>(v.Filters.Count);
+            foreach (var f in v.Filters)
+            {
+                filters.Add($"{E(f.Column)},{E(((int)f.Operator).ToString(CultureInfo.InvariantCulture))},{E(f.Value)}");
+            }
+            lines.Add(string.Join("|",
+                E(v.Name), E(v.DatasetId), ((int)v.Tab).ToString(CultureInfo.InvariantCulture),
+                E(v.RowColumn), E(v.ColumnColumn ?? string.Empty), E(v.MeasureColumn),
+                ((int)v.Aggregate).ToString(CultureInfo.InvariantCulture),
+                ((int)v.RowGrain).ToString(CultureInfo.InvariantCulture),
+                ((int)v.ColumnGrain).ToString(CultureInfo.InvariantCulture),
+                string.Join(";", filters)));
+        }
+        return string.Join("\n", lines);
+    }
+
+    static List<SavedView> DecodeViews(string raw)
+    {
+        var list = new List<SavedView>();
+        if (string.IsNullOrWhiteSpace(raw)) return list;
+        try
+        {
+            foreach (var line in raw.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Split('|');
+                if (parts.Length < 10) continue;
+                string name = D(parts[0]);
+                string ds = D(parts[1]);
+                if (name.Length == 0 || ds.Length == 0) continue;
+                if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tab)) continue;
+                if (!int.TryParse(parts[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int agg)) continue;
+                if (!int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out int rg)) continue;
+                if (!int.TryParse(parts[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cg)) continue;
+                string colCol = D(parts[4]);
+                var filters = new List<FilterCondition>();
+                foreach (var fp in parts[9].Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var f = fp.Split(',');
+                    if (f.Length != 3) continue;
+                    if (!int.TryParse(D(f[1]), NumberStyles.Integer, CultureInfo.InvariantCulture, out int op)) continue;
+                    filters.Add(new FilterCondition(D(f[0]), (FilterOperator)op, D(f[2])));
+                }
+                list.Add(new SavedView(name, ds, (LensTab)tab, D(parts[3]), colCol.Length == 0 ? null : colCol,
+                    D(parts[5]), (MeasureAggregate)agg, (DateGrain)rg, (DateGrain)cg, filters));
+                if (list.Count >= 12) break;
+            }
+        }
+        catch
+        {
+            return new List<SavedView>();
+        }
+        return list;
+    }
+
+    static string E(string s) => Uri.EscapeDataString(s ?? string.Empty);
+
+    static string D(string s)
+    {
+        try
+        {
+            return Uri.UnescapeDataString(s ?? string.Empty);
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+}
