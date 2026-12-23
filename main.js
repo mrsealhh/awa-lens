@@ -43,6 +43,11 @@ function readStartArgs() {
     add('tab', '--tab');
     add('chart', '--chart');
     add('topn', '--topn');
+    add('trendMode', '--trend-mode');
+    add('trendGrain', '--trend-grain');
+    add('trendNormalize', '--trend-normalize');
+    add('trendAlign', '--trend-align');
+    add('trendDays', '--trend-days');
     if (q.get('dark') === '1' || q.get('theme') === 'dark') args.push('--dark');
     if (q.get('light') === '1' || q.get('theme') === 'light') args.push('--light');
     return args;
