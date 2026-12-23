@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.2.2 — 2026-12-23
+
+缺陷修复：已保存视图无法切回导入数据集；趋势快捷日期区间在大数据量下卡顿 / 选中态丢失。
+
+### 修复 · 已保存视图无法切回查看
+
+- 根因：所有导入数据集沿用 Core 的常量 `Id = "custom"`；`ApplyView` 只重新加载内置示例，非示例 `DatasetId` 一律拒绝，而切到示例后导入数据集被丢弃，保存的导入视图永远无法恢复；切换数据集也未清理筛选草稿。
+- 导入数据集在 `LensStore` 分配唯一会话 ID（`custom-<8位十六进制>`），并保留最近 6 份到会话内缓存 `_importedCache`（不写磁盘，保持隐私约定）；重复导入 / 多个导入互不覆盖。
+- `ApplyView`：内置示例视图继续自动加载示例；缓存命中的导入数据集直接恢复到 `Data.Value` 并重置搜索 / 排序 / 分页 / 筛选 / 透视 / 趋势 / 草稿后再应用视图；旧版 `DatasetId="custom"` 视图在当前为导入数据时按列校验兼容应用；数据已不在当前会话时提示「视图「xxx」对应的导入数据已不在当前会话，请重新导入原文件后再应用」，列不匹配单独提示，不再误报「与当前数据集不匹配」。
+- 新增 `ResetDraftFilter`：`ApplyDataset` / `ApplyView` 切换数据集时清空 `DraftColumn` / `DraftValue` 并重置操作符，修复天气数据下筛选栏仍残留「销售额」的问题。
+
+### 修复 · 趋势快捷日期区间卡顿与选中态
+
+- 根因 1：快捷区间覆盖完整数据范围时（如 live 3 天点「近 90 天」）`TrendResetZoom → TrendSetWindow(0,1)` 因窗口未变 early-return，`TrendQuickDays` 停在 0，芯片一直显示「全部」。
+- 根因 2：原 `TrendQuickRange` 先在 `TrendSetWindow` 的 `Reactive.Batch` 内重算 + 渲染一次，再在 batch 外写 `TrendQuickDays` 触发第二次渲染，大数据量下选中态闪烁且每次点击约双倍开销。
+- 根因 3：模式 / 时间列 / 粒度 / 对齐切换与数据集重置归零视窗时未清 `QuickDays`，会残留旧选中态。
+- 新增 `NormalizeTrendWindow` 与统一入口 `ApplyTrendWindow(start, end, quickDays, force)`：单个 `Reactive.Batch` 同步写 `TrendViewStart / TrendViewEnd / TrendQuickDays` 并只调用一次 `RefreshTrend`；同一芯片重复点击 no-op 且不重算；仅 `QuickDays` 变化（全范围区间 / 回「全部」）只更新状态不重算；缩放 / 平移 / 滚轮 / 重置 / 显式设窗 / 粒度 / 模式均清零 `QuickDays=0`；`TrendQuickRange` 对所有有效天数都设置 `QuickDays=days`（全覆盖时窗口 0–1 但被点击芯片保持 active）。Core 二分查找查询实测非瓶颈，未改 Core。
+- 实测（Release，120,000 行 × 4 列分钟级 + 3 指标）：修复前近 90 天 `QuickDays=0` 且 active 仍为「全部」；修复后 store 调用 1–3.5 ms/次且只渲染一次，5 次真实点击 + 渲染总耗时 < 1.2 s（测试门限）。
+
+### 质量
+
+- Core 测试 **325 / 325** 通过（未改 Core）。
+- 无头 UI 测试 **101 / 101** 通过（+11：`SavedViewFixTests` 6 条 + `TrendQuickRangeFixTests` 5 条）。
+- NativeAOT `AwaLens.exe` **19.82 MB**（20,782,592 bytes，SHA-256 `3f9d0010d105d17570193ed32eda827e0bb81a4218c04d7b3dc60e4720ac606c`）；GitHub Pages 在线版已部署 v1.2.2。
+
 ## v1.2.1 — 2026-12-23
 
 超大样本自适应与滚动条适配（v1.2.0 同日补丁版）：避免高列数 / 高基数列维度 / 长列表把页面无限拉长或撑爆内存。

@@ -245,7 +245,7 @@ public sealed class ProductTests
 
         // 保存模态与更新入口在侧栏可见
         Assert.Contains("Star 支持", root.RootElement.TextContent);
-        Assert.Contains("v1.2.1", root.RootElement.TextContent);
+        Assert.Contains("v1.2.2", root.RootElement.TextContent);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public sealed class ProductTests
         Assert.Contains("在线版", text);
         Assert.Contains("AwAUI 框架", text);
         Assert.Contains("检查更新", text);
-        Assert.Contains("v1.2.1", text);
+        Assert.Contains("v1.2.2", text);
         Assert.Contains("GitHub 开源", text);
 
         var check = FindAllByClass(root.RootElement, "btn-outline").FirstOrDefault(b => b.TextContent.Contains("检查更新"));

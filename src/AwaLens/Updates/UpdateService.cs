@@ -20,7 +20,7 @@ namespace AwaLens.Updates;
 /// </summary>
 public sealed class UpdateService : IDisposable
 {
-    public const string CurrentAppVersion = "1.2.1";
+    public const string CurrentAppVersion = "1.2.2";
     public const string RepoOwner = "mrsealhh";
     public const string RepoName = "awa-lens";
     public const string GitHubRepoUrl = "https://github.com/mrsealhh/awa-lens";

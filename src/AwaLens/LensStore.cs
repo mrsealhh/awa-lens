@@ -74,9 +74,10 @@ public sealed partial class LensStore : IDisposable
     const string PrefDark = "awalens.dark.v1";
     const string PrefSample = "awalens.sample.v1";
     const string PrefViews = "awalens.views.v1";
+    const int ImportedCacheMax = 6;
 
     public const int TablePageSize = 50;
-    public const string AppVersion = "1.2.1";
+    public const string AppVersion = "1.2.2";
 
     /// <summary>最近一次导入（文本或 Excel）的解析耗时展示，如「解析 37 ms」。</summary>
     public State<string> ParsePerf { get; } = new(string.Empty);
@@ -86,6 +87,7 @@ public sealed partial class LensStore : IDisposable
     public State<string> TrendPerf { get; } = new(string.Empty);
 
     PreferencesStore? _prefs;
+    readonly List<LensDataset> _importedCache = new();
 
     public static string FormatMs(double ms) => ms < 10d
         ? ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms"
@@ -433,8 +435,62 @@ public sealed partial class LensStore : IDisposable
         }
     }
 
+    static LensDataset WithDatasetId(LensDataset d, string id)
+    {
+        if (string.Equals(d.Info.Id, id, StringComparison.Ordinal)) return d;
+        return new LensDataset
+        {
+            Info = d.Info with { Id = id },
+            Columns = d.Columns,
+            Kinds = d.Kinds,
+            Profiles = d.Profiles,
+            Insights = d.Insights,
+            Rows = d.Rows,
+            ParseWarnings = d.ParseWarnings,
+            DuplicateRowCount = d.DuplicateRowCount,
+            QualityScore = d.QualityScore,
+            ApproxBytes = d.ApproxBytes,
+        };
+    }
+
+    void CacheImportedDataset(LensDataset d)
+    {
+        _importedCache.RemoveAll(x => x.Id == d.Id);
+        _importedCache.Add(d);
+        while (_importedCache.Count > ImportedCacheMax) _importedCache.RemoveAt(0);
+    }
+
+    LensDataset? FindCachedImportedDataset(string id)
+    {
+        foreach (var d in _importedCache)
+        {
+            if (string.Equals(d.Id, id, StringComparison.Ordinal)) return d;
+        }
+        return null;
+    }
+
+    static bool IsSampleDatasetId(string id) => LensCatalog.Samples.Any(s => s.Id == id);
+
+    void ResetDraftFilter()
+    {
+        DraftColumn.Value = string.Empty;
+        DraftOp.Value = FilterOperator.Equals;
+        DraftValue.Value = string.Empty;
+    }
+
+    static bool ColumnsMatchView(LensDataset d, SavedView view)
+        => ValidColumn(d, view.RowColumn) && ValidColumn(d, view.MeasureColumn) &&
+           (view.ColumnColumn is null || ValidColumn(d, view.ColumnColumn)) &&
+           view.Filters.All(f => ValidColumn(d, f.Column));
+
     void ApplyDataset(LensDataset d, bool isSample)
     {
+        if (!isSample)
+        {
+            string id = "custom-" + Guid.NewGuid().ToString("N")[..8];
+            d = WithDatasetId(d, id);
+            CacheImportedDataset(d);
+        }
         Reactive.Batch(() =>
         {
             Data.Value = d;
@@ -445,6 +501,7 @@ public sealed partial class LensStore : IDisposable
             Filters.Value = Array.Empty<FilterCondition>();
             Tab.Value = LensTab.Overview;
             ImportError.Value = null;
+            ResetDraftFilter();
             ResetPivotFor(d);
             ResetTrendFor(d);
         });
@@ -1051,28 +1108,70 @@ public sealed partial class LensStore : IDisposable
     {
         try
         {
-            if (Data.Value.Id != view.DatasetId && LensCatalog.Samples.Any(s => s.Id == view.DatasetId))
+            var current = Data.Value;
+            bool matched = current.Id == view.DatasetId;
+
+            if (!matched)
             {
-                var fresh = LensCatalog.LoadSample(view.DatasetId);
-                Reactive.Batch(() =>
+                if (IsSampleDatasetId(view.DatasetId))
                 {
-                    Data.Value = fresh;
-                    Search.Value = string.Empty;
-                    SortColumn.Value = -1;
-                    SortDesc.Value = true;
-                    PageIndex.Value = 0;
-                    ResetPivotFor(fresh);
-                    ResetTrendFor(fresh);
-                });
+                    var fresh = LensCatalog.LoadSample(view.DatasetId);
+                    Reactive.Batch(() =>
+                    {
+                        Data.Value = fresh;
+                        Search.Value = string.Empty;
+                        SortColumn.Value = -1;
+                        SortDesc.Value = true;
+                        PageIndex.Value = 0;
+                        Filters.Value = Array.Empty<FilterCondition>();
+                        ResetDraftFilter();
+                        ResetPivotFor(fresh);
+                        ResetTrendFor(fresh);
+                    });
+                    matched = true;
+                }
+                else
+                {
+                    var cached = FindCachedImportedDataset(view.DatasetId);
+                    if (cached is not null)
+                    {
+                        if (!ColumnsMatchView(cached, view))
+                        {
+                            ShowToast($"视图「{view.Name}」的列与当前数据集不匹配");
+                            return;
+                        }
+                        Reactive.Batch(() =>
+                        {
+                            Data.Value = cached;
+                            Search.Value = string.Empty;
+                            SortColumn.Value = -1;
+                            SortDesc.Value = true;
+                            PageIndex.Value = 0;
+                            Filters.Value = Array.Empty<FilterCondition>();
+                            ResetDraftFilter();
+                            ResetPivotFor(cached);
+                            ResetTrendFor(cached);
+                        });
+                        matched = true;
+                    }
+                    else if (view.DatasetId == "custom" && !IsSampleDatasetId(current.Id))
+                    {
+                        // v1.2.1 及更早版本把所有导入数据集都存成 "custom"，允许在当前导入数据上按列校验后应用。
+                        matched = true;
+                    }
+                    else
+                    {
+                        ShowToast($"视图「{view.Name}」对应的导入数据已不在当前会话，请重新导入原文件后再应用");
+                        return;
+                    }
+                }
             }
 
             var d = Data.Value;
-            bool valid = d.Id == view.DatasetId && ValidColumn(d, view.RowColumn) && ValidColumn(d, view.MeasureColumn) &&
-                         (view.ColumnColumn is null || ValidColumn(d, view.ColumnColumn)) &&
-                         view.Filters.All(f => ValidColumn(d, f.Column));
-            if (!valid)
+            bool columnsValid = ColumnsMatchView(d, view);
+            if (!matched || !columnsValid)
             {
-                ShowToast("该视图与当前数据集不匹配");
+                ShowToast(columnsValid ? "该视图与当前数据集不匹配" : $"视图「{view.Name}」的列与当前数据集不匹配");
                 return;
             }
 
@@ -1086,7 +1185,7 @@ public sealed partial class LensStore : IDisposable
                 PageIndex.Value = 0;
                 Tab.Value = view.Tab;
                 RefreshPivotCore(d);
-                if (view.Trend is { } savedTrend && d.Id == view.DatasetId && TryApplyTrendConfig(d, savedTrend))
+                if (view.Trend is { } savedTrend && TryApplyTrendConfig(d, savedTrend))
                 {
                     RefreshTrend();
                 }

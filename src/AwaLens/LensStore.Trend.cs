@@ -147,6 +147,7 @@ public sealed partial class LensStore
         TrendNormalize.Value = picks.Count > 1 ? SeriesNormalize.MinMax : SeriesNormalize.Raw;
         TrendViewStart.Value = 0d;
         TrendViewEnd.Value = 1d;
+        TrendQuickDays.Value = 0;
         PeriodMeasure.Value = picks.Count > 0 ? picks[0] : string.Empty;
         TrendPeriods.Value = Array.Empty<PeriodText>();
         TrendAlign.Value = PeriodAlignMode.Relative;
@@ -760,6 +761,7 @@ public sealed partial class LensStore
             TrendMode.Value = mode;
             TrendViewStart.Value = 0d;
             TrendViewEnd.Value = 1d;
+            TrendQuickDays.Value = 0;
             RefreshTrend();
         });
     }
@@ -776,6 +778,7 @@ public sealed partial class LensStore
             _trendSourceKey = string.Empty;
             TrendViewStart.Value = 0d;
             TrendViewEnd.Value = 1d;
+            TrendQuickDays.Value = 0;
             RefreshTrend();
         });
     }
@@ -788,6 +791,7 @@ public sealed partial class LensStore
             TrendGrain.Value = grain;
             TrendViewStart.Value = 0d;
             TrendViewEnd.Value = 1d;
+            TrendQuickDays.Value = 0;
             RefreshTrend();
         });
     }
@@ -869,6 +873,7 @@ public sealed partial class LensStore
             TrendAlign.Value = align;
             TrendViewStart.Value = 0d;
             TrendViewEnd.Value = 1d;
+            TrendQuickDays.Value = 0;
             RefreshTrend();
         });
     }
@@ -956,7 +961,7 @@ public sealed partial class LensStore
 
     // ------------------------------------------------------------------ zoom / pan
 
-    public void TrendSetWindow(double start, double end)
+    static (double Start, double End) NormalizeTrendWindow(double start, double end)
     {
         double s = Math.Clamp(start, 0d, 1d);
         double e = Math.Clamp(end, 0d, 1d);
@@ -979,17 +984,30 @@ public sealed partial class LensStore
             s = 0d;
             e = Math.Min(1d, Math.Max(minSpan, span));
         }
-        s = Math.Round(s, 5);
-        e = Math.Round(e, 5);
-        if (Math.Abs(s - TrendViewStart.Value) < 0.0002 && Math.Abs(e - TrendViewEnd.Value) < 0.0002) return;
+        return (Math.Round(s, 5), Math.Round(e, 5));
+    }
+
+    /// <summary>
+    /// 统一落盘趋势视窗 + 快捷天数：同一批次内更新三个状态，窗口真正变化时只重算一次快照。
+    /// force 用于调用方明确要求重新计算；窗口与快捷天数均未变化时直接返回（重复点击同一芯片不抖动）。
+    /// </summary>
+    void ApplyTrendWindow(double start, double end, int quickDays, bool force = false)
+    {
+        var (s, e) = NormalizeTrendWindow(start, end);
+        int qd = Math.Max(0, quickDays);
+        bool windowChanged = Math.Abs(s - TrendViewStart.Value) >= 0.0002 || Math.Abs(e - TrendViewEnd.Value) >= 0.0002;
+        bool quickChanged = TrendQuickDays.Value != qd;
+        if (!force && !windowChanged && !quickChanged) return;
         Reactive.Batch(() =>
         {
             TrendViewStart.Value = s;
             TrendViewEnd.Value = e;
-            TrendQuickDays.Value = 0;
-            RefreshTrend();
+            TrendQuickDays.Value = qd;
+            if (windowChanged || force) RefreshTrend();
         });
     }
+
+    public void TrendSetWindow(double start, double end) => ApplyTrendWindow(start, end, 0);
 
     public void TrendZoomIn()
     {
@@ -1059,30 +1077,26 @@ public sealed partial class LensStore
     {
         if (days <= 0)
         {
-            TrendResetZoom();
+            // 「全部」：回到完整视窗并清除快捷选中；窗口未变时也确保 QuickDays 归零。
+            ApplyTrendWindow(0d, 1d, 0);
             return;
         }
         EnsureTrendSource();
         if (_trendSource is null)
         {
-            TrendResetZoom();
+            ApplyTrendWindow(0d, 1d, days);
             return;
         }
         long span = _trendSource.MaxTime.Ticks - _trendSource.MinTime.Ticks;
-        if (span <= 0)
-        {
-            TrendResetZoom();
-            return;
-        }
         long want = TimeSpan.FromDays(days).Ticks;
-        if (want >= span)
+        // 数据总跨度不超过 N 天：视窗就是完整范围，但仍保留被点击芯片的选中态。
+        if (span <= 0 || want >= span)
         {
-            TrendResetZoom();
+            ApplyTrendWindow(0d, 1d, days);
             return;
         }
         double fraction = (double)want / span;
-        TrendSetWindow(1d - fraction, 1d);
-        TrendQuickDays.Value = days;
+        ApplyTrendWindow(1d - fraction, 1d, days);
     }
 
     (double Start, double End) CurrentTrendView()
