@@ -109,9 +109,13 @@
 
 ### 产品化界面（v1.2）
 
-| 导入 CSV / Excel 弹窗（统一文件入口） | 关于与更新（GitHub Star 推广 / 自动检查更新 / 更新说明） |
+| 导入 CSV / Excel 弹窗（统一文件入口） | 关于与更新（v1.2.1 已是最新 + GitHub Star 推广） |
 | --- | --- |
 | ![导入弹窗](docs/assets/screenshot-import-modal.png) | ![关于与更新](docs/assets/screenshot-update-center.png) |
+
+| 自动更新：v1.2.0 实测检测到 v1.2.1（应用内下载 → SHA-256 校验 → 重启更新） | 更新完成：同一 exe 已升级为 v1.2.1（版本 1.2.1.0，SHA-256 与 Release 一致） |
+| --- | --- |
+| ![发现新版本](docs/assets/screenshot-update-available.png) | ![更新后重启](docs/assets/screenshot-updated-restarted.png) |
 
 ## 桌面端中文渲染修复
 
@@ -304,7 +308,7 @@ awa-lens/
 | live 示例加载 | 约 51 ms（4,320 行分钟级） |
 | NativeAOT 发布 | `AwaLens.exe` **19.81 MB**（20,775,424 bytes）单文件；Windows 11 实机启动、导入弹窗、关于与更新弹窗与截图验证通过 |
 | 浏览器端 | GitHub Pages 在线版经 Headless Chrome 1440×1040 验证：总览 / 透视 / 趋势（`?tab=trend&trendDays=1`）URL 直达；字体与桌面端同样清晰 |
-| 真实窗口交互 | 桌面端实机点击验证：4 页签切换、透视下拉、保存视图 / 导入弹窗、示例切换、主题切换、趋势页「近 1 天」快捷缩放（小时→分钟细化）、滚轮缩放且页面不跟随滚动、**关于与更新**自动检查 GitHub Release 成功（展示最新 Release 说明与 AwaLens / AwAUI 星标数） |
+| 真实窗口交互 | 桌面端实机点击验证：4 页签切换、透视下拉、保存视图 / 导入弹窗、示例切换、主题切换、趋势页「近 1 天」快捷缩放（小时→分钟细化）、滚轮缩放且页面不跟随滚动、**关于与更新**自动检查 GitHub Release 成功（展示最新 Release 说明与 AwaLens / AwAUI 星标数）；**真实自动更新链路验证**：从 GitHub Release v1.2.0 启动 → 检测到 v1.2.1 → 应用内下载并 SHA-256 校验 → 点击「立即重启更新」→ 替换助手完成备份 / 替换 / 复验 / 重启，升级后 exe 文件版本 1.2.1.0 且 SHA-256 与 v1.2.1 Release 资产一致 |
 
 ## 已知限制
 

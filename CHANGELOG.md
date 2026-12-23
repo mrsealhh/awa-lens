@@ -16,6 +16,7 @@
 
 - Core 测试 **325 / 325** 通过（+5 `PivotAdaptiveTests`：非日期 Top 24 与 60 键排序 / 36 个月日期列前 24 / 无列维度 / 正好 24 列不折叠 / 2,000 个唯一列键压力用例 < 1 s）。
 - 无头 UI 测试 **90 / 90** 通过（+6 `AdaptiveTests`：画像 15→60 分页与收起、数据表滚动容器 50 行、透视折叠 / 图表上限 / 环形图「其他」、24 列边界、趋势滚动容器、筛选芯片区域）。
+- **真实更新链路实测**：从 GitHub Release v1.2.0 桌面版启动 → 自动检测到 v1.2.1 → 应用内下载 20.7 MB 并通过 SHA-256 校验 → 点击「立即重启更新」→ PowerShell 替换助手等待旧进程退出 / 备份 / 替换 / 复验 / 重启成功；升级后 exe 文件版本 `1.2.1.0`、SHA-256 与 v1.2.1 Release 资产一致（`%LocalAppData%\AwaLens\updates\update.log` 记录 `update to 1.2.1 succeeded`）。
 - NativeAOT `AwaLens.exe` **19.81 MB**（20,775,424 bytes，SHA-256 `6bf975a11eb8fe3f27e096ef6a50c4e05401dcfaed3d36cb63bbddbc38179340`）；GitHub Pages 在线版已部署 v1.2.1。
 
 ## v1.2.0 — 2026-12-23
